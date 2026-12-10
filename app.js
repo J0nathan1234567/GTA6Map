@@ -177,7 +177,7 @@
     // Keep the full island centered, but start closer so the surrounding empty
     // map area is cropped away on both desktop and mobile.
     state.map.fitBounds(state.initialBounds, { padding: [18, 18], animate });
-    state.map.setZoom(Math.min(7, state.map.getZoom() + 1.25), { animate });
+    state.map.setZoom(Math.min(8, state.map.getZoom() + 2.25), { animate });
   }
 
   function initMap() {
@@ -185,7 +185,7 @@
     state.map = L.map("map", {
       crs: L.CRS.Simple,
       minZoom: -2,
-      maxZoom: 7,
+      maxZoom: 8,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
       zoomControl: false,
