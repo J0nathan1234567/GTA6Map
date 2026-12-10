@@ -11,7 +11,7 @@
     { id: "jewelry", label: "Jewelry / smash-grabs", match: /jewel|jewell|smash/i },
     { id: "activities", label: "Activities", match: /activity|activities|race|stunt|challenge|sport\b|golf|fishing|hunting|diving|basketball|time trial|under the bridge|knife flight|jump|parachut/i },
   ];
-  const DEFAULT_KIND_COLOR = "#63825b";
+  const DEFAULT_KIND_COLOR = "#ff65b8";
 
   const state = {
     map: null,
@@ -54,10 +54,18 @@
     return {
       kind,
       name: String(raw.name ?? raw.label ?? raw.title ?? kind.replace(/[-_]+/g, " ")),
-      color: safeColor(raw.colour ?? raw.color ?? raw.colourHex ?? raw.colorHex),
+      color: visualCategoryColor(raw),
       icon: String(raw.icon ?? raw.emoji ?? "•"),
       group: String(raw.group ?? raw.section ?? "Other"),
     };
+  }
+
+  function visualCategoryColor(raw) {
+    const text = `${raw.kind ?? ""} ${raw.name ?? raw.label ?? ""} ${raw.group ?? raw.section ?? ""}`.toLowerCase();
+    if (/collectible|card|stash|cache|relic|hidden package|bobblehead|action figure|poster/.test(text)) return "#35ddd5";
+    if (/mission|activity|race|challenge|sport|crime|gang|bank|robbery|smash|jewel/.test(text)) return "#ff9b55";
+    if (/place|store|shop|restaurant|service|landmark/.test(text)) return "#ff65b8";
+    return "#b88cff";
   }
 
   function safeColor(value) {
@@ -208,8 +216,43 @@
     $("progressFill").style.width=`${percent}%`;$("progressBar").setAttribute("aria-valuenow",String(percent));
     const counts=new Map();items.forEach(record=>{const label=recordCategoryLabel(record);if(!counts.has(label))counts.set(label,{total:0,done:0});const item=counts.get(label);item.total++;if(completedRecords.has(record._key))item.done++;});
     $("progressBreakdown").replaceChildren();[...counts.entries()].sort(([a],[b])=>a.localeCompare(b)).forEach(([label,item])=>{const chip=document.createElement("span");chip.className="progress-chip";chip.textContent=`${label}: ${item.done}/${item.total}`;$("progressBreakdown").append(chip);});
+    renderAchievements(items, done, percent, counts);
     const button=$("collectToggle");if(button&&state.selectedRecord){const marked=completedRecords.has(state.selectedRecord._key);button.textContent=marked?"✓ Collected":"＋ Mark as collected";button.setAttribute("aria-pressed",String(marked));button.hidden=!isCollectibleRecord(state.selectedRecord);}
   }
+  function renderAchievements(items, done, percent, counts) {
+    const milestones = [
+      { id: "first", icon: "✦", title: "First Find", detail: "Collect your first item", unlocked: done >= 1 },
+      { id: "ten", icon: "🔟", title: "Getting Started", detail: "Collect 10 items", unlocked: done >= 10 },
+      { id: "quarter", icon: "🌴", title: "Quarter Way", detail: "Reach 25% completion", unlocked: percent >= 25 && items.length > 0 },
+      { id: "half", icon: "🌅", title: "Vice City Regular", detail: "Reach 50% completion", unlocked: percent >= 50 && items.length > 0 },
+      { id: "threequarter", icon: "💎", title: "Treasure Hunter", detail: "Reach 75% completion", unlocked: percent >= 75 && items.length > 0 },
+      { id: "all", icon: "🏆", title: "Leonida Legend", detail: "Complete every tracked collectible", unlocked: items.length > 0 && done === items.length },
+      ...[...counts.entries()].filter(([, value]) => value.total > 0).map(([label, value]) => ({
+        id: `category-${label}`, icon: "★", title: `${label} Specialist`, detail: `Complete all ${value.total} in this category`, unlocked: value.done === value.total
+      }))
+    ];
+    const root = $("achievementGrid");
+    if (!root) return;
+    root.replaceChildren();
+    const unlocked = milestones.filter(item => item.unlocked).length;
+    $("achievementCount").textContent = `${unlocked} / ${milestones.length} unlocked`;
+    milestones.forEach(item => {
+      const card = document.createElement("article");
+      card.className = `achievement-card${item.unlocked ? " unlocked" : ""}`;
+      const icon = document.createElement("span");
+      icon.className = "achievement-icon";
+      icon.textContent = item.icon;
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const detail = document.createElement("span");
+      detail.textContent = item.detail;
+      const status = document.createElement("small");
+      status.textContent = item.unlocked ? "UNLOCKED" : "LOCKED";
+      card.append(icon, title, detail, status);
+      root.append(card);
+    });
+  }
+
   function toggleCollected(record){if(completedRecords.has(record._key))completedRecords.delete(record._key);else completedRecords.add(record._key);safeStorage.set(COMPLETED_KEY,JSON.stringify([...completedRecords]));updateProgress();}
 
   function buildMarkers() {
