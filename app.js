@@ -285,7 +285,6 @@
   ];
   const GTA6_ACHIEVEMENTS_KEY = "leonida-gta6-achievements-v1";
   const earnedGta6Achievements = new Set((() => { try { return JSON.parse(safeStorage.get(GTA6_ACHIEVEMENTS_KEY) || "[]"); } catch { return []; } })());
-  let revealGta6Spoilers = false;
 
   function renderAchievements() {
     const root = $("achievementGrid");
@@ -299,19 +298,18 @@
     GTA6_ACHIEVEMENTS.forEach((item,index) => {
       const [id,name,detail,points,grade,spoiler] = item;
       const isEarned = earnedGta6Achievements.has(id);
-      const hidden = spoiler && !revealGta6Spoilers;
       const card = document.createElement("article");
       card.className = `achievement-card gta-achievement${isEarned ? " unlocked" : ""}`;
       const top = document.createElement("div"); top.className = "achievement-card-top";
       const icon = document.createElement("span"); icon.className = "achievement-icon";
-      icon.textContent = hidden ? "🔒" : (grade === "Platinum" ? "🏆" : grade === "Gold" ? "🥇" : grade === "Silver" ? "🥈" : "🏅");
-      const title = document.createElement("strong"); title.textContent = hidden ? `Secret Achievement #${index+1}` : name;
+      icon.textContent = grade === "Platinum" ? "🏆" : grade === "Gold" ? "🥇" : grade === "Silver" ? "🥈" : "🏅";
+      const title = document.createElement("strong"); title.textContent = name;
       const pointsLabel = document.createElement("span"); pointsLabel.className = "achievement-points"; pointsLabel.textContent = `${points}G`;
       top.append(icon,title,pointsLabel);
       const description = document.createElement("span"); description.className = "achievement-detail";
-      description.textContent = hidden ? "Story-related achievement. Reveal spoilers to see its name and unlock requirement." : detail;
+      description.textContent = detail;
       const bottom = document.createElement("div"); bottom.className = "achievement-card-bottom";
-      const status = document.createElement("small"); status.textContent = isEarned ? "UNLOCKED" : (spoiler ? "SECRET" : grade.toUpperCase());
+      const status = document.createElement("small"); status.textContent = isEarned ? "UNLOCKED" : grade.toUpperCase();
       const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "achievement-check";
       toggle.setAttribute("aria-pressed",String(isEarned)); toggle.textContent = isEarned ? "✓ Earned" : "＋ Mark earned";
       toggle.addEventListener("click",()=>{
@@ -321,8 +319,6 @@
       });
       bottom.append(status,toggle); card.append(top,description,bottom); root.append(card);
     });
-    const reveal = $("revealAchievements");
-    if (reveal) reveal.textContent = revealGta6Spoilers ? "Hide story spoilers" : "Reveal story spoilers";
   }
 
   function toggleCollected(record){if(completedRecords.has(record._key))completedRecords.delete(record._key);else completedRecords.add(record._key);safeStorage.set(COMPLETED_KEY,JSON.stringify([...completedRecords]));updateProgress();}
@@ -603,7 +599,6 @@
     $("resetMap").addEventListener("click", () => fitMapToIsland(true));
     $("closePlace").addEventListener("click", closePlaceCard);
     $("collectToggle").addEventListener("click",()=>{if(state.selectedRecord)toggleCollected(state.selectedRecord);});
-    $("revealAchievements")?.addEventListener("click",()=>{revealGta6Spoilers=!revealGta6Spoilers;renderAchievements();});
     $("resetProgress").addEventListener("click",()=>{if(!completedRecords.size||!window.confirm("Reset all collectible progress on this device?"))return;completedRecords.clear();safeStorage.set(COMPLETED_KEY,"[]");updateProgress();});
     $("openFilters").addEventListener("click", openFilterSheet);
     $("closeFilters").addEventListener("click", closeFilterSheet);
