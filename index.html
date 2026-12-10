@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#13201d" />
+    <meta name="description" content="An independent, interactive community map companion for exploring Leonida." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Leonida Map — Field Guide</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="./styles.css?v=6" />
+  </head>
+  <body>
+    <main id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" role="presentation">
+              <path d="M20 3 34 11v18L20 37 6 29V11z" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path d="m13 25 5-12 9 13M15 20h9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+              <circle cx="20" cy="20" r="2.2" fill="currentColor" />
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <p class="eyebrow">LEONIDA FIELD GUIDE</p>
+            <h1>Find your next stop.</h1>
+          </div>
+        </div>
+        <button id="installButton" class="install-button" type="button" hidden>Install app</button>
+      </header>
+
+      <section class="search-wrap" aria-label="Search the map">
+        <label class="search-box" for="locationSearch">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="locationSearch" type="search" placeholder="Search places, stores, activities…" autocomplete="off" />
+          <button id="clearSearch" class="clear-search" type="button" aria-label="Clear search" hidden>×</button>
+        </label>
+        <div id="searchResults" class="search-results" hidden></div>
+      </section>
+
+      <section class="map-frame" aria-label="Interactive map of Leonida">
+        <div id="map" role="application" aria-label="Map. Drag to move and use pinch or zoom buttons to zoom."></div>
+        <div class="map-badge">
+          <span class="live-dot"></span>
+          <span id="mapBadgeText">COMMUNITY MAP</span>
+        </div>
+        <div class="map-controls" aria-label="Map controls">
+          <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
+          <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+          <button id="resetMap" type="button" aria-label="Show all of Leonida">⌖</button>
+        </div>
+        <div id="placeCard" class="place-card" hidden>
+          <button id="closePlace" class="close-place" type="button" aria-label="Close location details">×</button>
+          <p id="placeCategory" class="place-category"></p>
+          <h2 id="placeName"></h2>
+          <p id="placeArea" class="place-area"></p>
+          <p id="placeDescription" class="place-description" hidden></p>
+        </div>
+        <div class="map-credit">Map data: Open GTA 6 Map · CC BY 4.0</div>
+      </section>
+
+      <section class="layers-panel" aria-label="Map layers">
+        <div class="layers-heading">
+          <div>
+            <p class="eyebrow">MAKE IT YOURS</p>
+            <h2>Map layers <span id="activeLayerCount" class="count-pill">…</span></h2>
+          </div>
+          <button id="openFilters" class="filter-button" type="button">
+            <span class="filter-icon" aria-hidden="true">☷</span>
+            All filters
+          </button>
+        </div>
+        <div id="quickFilters" class="quick-filters" aria-label="Quick map filters"></div>
+        <p id="statusLine" class="status-line" role="status">Loading the community map…</p>
+      </section>
+
+      <footer class="app-footer">
+        Independent fan project · Not affiliated with Rockstar Games or Take-Two
+      </footer>
+    </main>
+
+    <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+    <section id="filterSheet" class="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filterTitle" aria-hidden="true">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-heading">
+        <div>
+          <p class="eyebrow">CHOOSE WHAT YOU SEE</p>
+          <h2 id="filterTitle">Map filters</h2>
+        </div>
+        <button id="closeFilters" class="sheet-close" type="button" aria-label="Close filters">×</button>
+      </div>
+      <div class="sheet-tools">
+        <span id="sheetCount" class="sheet-count">Loading layers…</span>
+        <button id="toggleAll" class="text-button" type="button">Show all</button>
+      </div>
+      <div id="categoryList" class="category-list">
+        <div class="loading-card"><span class="spinner"></span><span>Loading categories…</span></div>
+      </div>
+      <p class="sheet-note">Locations and categories are community-sourced. Some details may change as players verify them.</p>
+    </section>
+
+    <noscript>This map needs JavaScript to load map tiles and location filters.</noscript>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+    <script src="./app.js?v=8" defer></script>
+  </body>
+</html>

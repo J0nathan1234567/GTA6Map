@@ -1,0 +1,19 @@
+{
+  "name": "Leonida Map — Field Guide",
+  "short_name": "Leonida Map",
+  "description": "An independent interactive community map companion for Leonida.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f3ed",
+  "theme_color": "#13201d",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

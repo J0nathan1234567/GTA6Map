@@ -1,0 +1,610 @@
+(() => {
+  "use strict";
+
+  const DATA_BASE = "https://fbritoferreira.github.io/gta6";
+  const TILE_URL = `${DATA_BASE}/tiles/day/{z}/{z},{y},{x}.webp`;
+  const FILTERS_KEY = "leonida-map-filters-v4";
+  const QUICK_GROUPS = [
+    { id: "gangs", label: "Gang activity", match: /gang|hideout|illegal operation|gang operation/i },
+    { id: "banks", label: "Banks", match: /bank|vault/i },
+    { id: "jewelry", label: "Jewelry / smash-grabs", match: /jewel|jewell|smash/i },
+    { id: "activities", label: "Activities", match: /activity|activities|race|stunt|challenge|sport\b|golf|fishing|hunting|diving|basketball|time trial|under the bridge|knife flight|jump|parachut/i },
+  ];
+  const DEFAULT_KIND_COLOR = "#63825b";
+
+  const state = {
+    map: null,
+    categories: [],
+    categoriesByKind: new Map(),
+    records: [],
+    markersByKind: new Map(),
+    markersByRecord: new Map(),
+    activeKinds: new Set(),
+    selectedSubcategories: new Map(),
+    expandedKinds: new Set(),
+    installPrompt: null,
+    initialBounds: [[-1024, 0], [0, 1024]],
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const safeStorage = {
+    get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+    set(key, value) { try { localStorage.setItem(key, value); } catch { /* Private browsing can disable storage. */ } },
+  };
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  }
+
+  function toArray(data) {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === "object") return Object.entries(data).map(([key, value]) => ({ ...(value || {}), kind: value?.kind || value?.id || key }));
+    return [];
+  }
+
+  function cleanKind(value) {
+    return String(value ?? "other").trim() || "other";
+  }
+
+  function normalizeCategory(raw) {
+    const kind = cleanKind(raw.kind ?? raw.id ?? raw.key);
+    return {
+      kind,
+      name: String(raw.name ?? raw.label ?? raw.title ?? kind.replace(/[-_]+/g, " ")),
+      color: safeColor(raw.colour ?? raw.color ?? raw.colourHex ?? raw.colorHex),
+      icon: String(raw.icon ?? raw.emoji ?? "•"),
+      group: String(raw.group ?? raw.section ?? "Other"),
+    };
+  }
+
+  function safeColor(value) {
+    const color = String(value ?? "");
+    return /^#[0-9a-f]{3,8}$/i.test(color) ? color : DEFAULT_KIND_COLOR;
+  }
+
+  function normalizeRecord(raw, index) {
+    const x = Number(raw.x);
+    const y = Number(raw.y);
+    const kind = cleanKind(raw.kind ?? raw.category ?? raw.typeKey);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1024 || y < 0 || y > 1024) return null;
+    return {
+      ...raw,
+      _key: String(raw.id ?? `${kind}-${index}`),
+      kind,
+      name: String(raw.name ?? raw.title ?? "Unnamed place"),
+      type: String(raw.type ?? raw.subtype ?? "").trim(),
+      description: String(raw.description ?? raw.location_hint ?? raw.hint ?? "").trim(),
+      x,
+      y,
+      area: String(raw.district ?? raw.area ?? raw.region ?? "Leonida"),
+      layerKinds: [kind],
+    };
+  }
+
+  function categoryLabel(kind) {
+    return state.categoriesByKind.get(kind)?.name ?? kind.replace(/[-_]+/g, " ");
+  }
+
+  function subcategoryLabel(record, kind = record.kind) {
+    if (kind === "gang") {
+      const gangFromDescription = record.description.match(/\bGang\s*:\s*([^.;\n]+)/i);
+      if (gangFromDescription) return gangFromDescription[1].trim();
+      const gangFromName = record.name.match(/^(.+?):\s+/);
+      if (gangFromName && !/^robbery opportunity$/i.test(gangFromName[1].trim())) return gangFromName[1].trim();
+      return "Not specified";
+    }
+    const fromName = record.name.match(/^(.+?)\s+card\s*:/i);
+    if (fromName) return kind === "card" ? normalizeCardSeriesLabel(fromName[1]) : fromName[1].trim();
+    if (kind === "card") return normalizeCardSeriesLabel(record.type.replace(/\s+card$/i, "").trim());
+    return record.type.trim();
+  }
+
+  function normalizeCardSeriesLabel(label) {
+    const key = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/^the\s+/, "");
+    const aliases = {
+      "americas next top hooker": "America's Next Top Hooker",
+      "legends of ratface": "The Legends of Ratface",
+      "vice city club de futbol": "Vice City Club de Fútbol",
+    };
+    return aliases[key] || label.trim();
+  }
+
+  function recordCategoryLabel(record) {
+    return record.layerKinds?.includes("jewelers") ? "Jewelry stores" : categoryLabel(record.kind);
+  }
+
+  function featureKinds(feature) {
+    return state.categories.filter((category) => feature.match.test(`${category.name} ${category.group} ${category.kind}`)).map((category) => category.kind);
+  }
+
+  function readFilterSettings() {
+    try {
+      const saved = JSON.parse(safeStorage.get(FILTERS_KEY) || "null");
+      if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+        const activeKinds = new Set((saved.activeKinds || []).filter((kind) => state.categoriesByKind.has(kind)));
+        const selectedSubcategories = new Map();
+        Object.entries(saved.subcategories || {}).forEach(([kind, labels]) => {
+          const category = state.categoriesByKind.get(kind);
+          if (!category?.subcategories || !Array.isArray(labels)) return;
+          const allowed = new Set(category.subcategories.map((item) => item.label));
+          selectedSubcategories.set(kind, new Set(labels.filter((label) => allowed.has(label))));
+        });
+        return { activeKinds, selectedSubcategories };
+      }
+    } catch { /* Use the starter layers when saved settings are unavailable. */ }
+    const starter = QUICK_GROUPS.filter((feature) => feature.id !== "activities").flatMap(featureKinds);
+    return { activeKinds: new Set(starter), selectedSubcategories: new Map() };
+  }
+
+  function saveFilterSettings() {
+    const subcategories = Object.fromEntries([...state.selectedSubcategories].map(([kind, labels]) => [kind, [...labels]]));
+    safeStorage.set(FILTERS_KEY, JSON.stringify({ activeKinds: [...state.activeKinds], subcategories }));
+  }
+
+  function isLayerVisible(record, kind) {
+    if (!state.activeKinds.has(kind)) return false;
+    const selected = state.selectedSubcategories.get(kind);
+    return !selected || selected.has(subcategoryLabel(record, kind));
+  }
+
+  function isRecordVisible(record) {
+    return record.layerKinds.some((kind) => isLayerVisible(record, kind));
+  }
+
+  function toggleSubcategory(category, label) {
+    const allLabels = new Set(category.subcategories.map((item) => item.label));
+    const selected = new Set(state.selectedSubcategories.get(category.kind) || allLabels);
+    if (selected.has(label)) selected.delete(label);
+    else selected.add(label);
+    if (selected.size === allLabels.size) state.selectedSubcategories.delete(category.kind);
+    else state.selectedSubcategories.set(category.kind, selected);
+    if (selected.has(label)) state.activeKinds.add(category.kind);
+    updateVisibleLayers();
+  }
+
+  function initMap() {
+    if (!window.L) throw new Error("The map library did not load. Check your internet connection and refresh.");
+    state.map = L.map("map", {
+      crs: L.CRS.Simple,
+      minZoom: -2,
+      maxZoom: 7,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      zoomControl: false,
+      attributionControl: false,
+      preferCanvas: true,
+      tap: true,
+      inertia: true,
+    });
+
+    L.tileLayer(TILE_URL, {
+      tileSize: 256,
+      minNativeZoom: 0,
+      maxNativeZoom: 5,
+      minZoom: -2,
+      noWrap: true,
+      crossOrigin: true,
+    }).addTo(state.map);
+
+    state.map.fitBounds(state.initialBounds, { padding: [18, 18] });
+    state.map.on("click", () => closePlaceCard());
+  }
+
+  function markerHtml(record) {
+    const category = state.categoriesByKind.get(record.layerKinds.includes("jewelers") ? "jewelers" : record.kind);
+    return `<span class="popup-name">${escapeHtml(record.name)}</span><span class="popup-category">${escapeHtml(category?.icon || "•")} ${escapeHtml(recordCategoryLabel(record))}</span>`;
+  }
+
+  function buildMarkers() {
+    const canvas = L.canvas({ padding: 0.5 });
+    state.records.forEach((record) => {
+      const category = state.categoriesByKind.get(record.layerKinds.includes("jewelers") ? "jewelers" : record.kind);
+      const color = category?.color || DEFAULT_KIND_COLOR;
+      const marker = L.circleMarker([-record.y, record.x], {
+        renderer: canvas,
+        radius: 5,
+        color: "#fffdf4",
+        weight: 1.5,
+        fillColor: color,
+        fillOpacity: 0.94,
+      });
+      marker.options.layerKinds = record.layerKinds;
+      marker.options.record = record;
+      marker.bindPopup(markerHtml(record), { closeButton: false, offset: [0, -2], autoPanPadding: [24, 60] });
+      marker.on("click", () => showPlaceCard(record));
+      record.layerKinds.forEach((kind) => {
+        if (!state.markersByKind.has(kind)) state.markersByKind.set(kind, []);
+        state.markersByKind.get(kind).push(marker);
+      });
+      state.markersByRecord.set(record._key, marker);
+    });
+    updateVisibleLayers();
+  }
+
+  function updateVisibleLayers() {
+    if (!state.map) return;
+    const allMarkers = new Set([...state.markersByKind.values()].flat());
+    allMarkers.forEach((marker) => {
+      const shouldShow = marker.options.layerKinds.some((kind) => isLayerVisible(marker.options.record, kind));
+      if (shouldShow && !state.map.hasLayer(marker)) marker.addTo(state.map);
+      if (!shouldShow && state.map.hasLayer(marker)) state.map.removeLayer(marker);
+    });
+    saveFilterSettings();
+    renderQuickFilters();
+    renderCategoryList();
+    updateCounts();
+  }
+
+  function updateCounts() {
+    const active = state.activeKinds.size;
+    const total = state.categories.length;
+    const visible = state.records.reduce((count, record) => count + (isRecordVisible(record) ? 1 : 0), 0);
+    $("activeLayerCount").textContent = `${active}/${total}`;
+    $("mapBadgeText").textContent = `${visible.toLocaleString()} LOCATIONS SHOWING`;
+    $("statusLine").textContent = `${visible.toLocaleString()} of ${state.records.length.toLocaleString()} locations · ${active} ${active === 1 ? "layer" : "layers"} on`;
+    $("sheetCount").textContent = `${active} of ${total} layers on`;
+    $("toggleAll").textContent = active === total ? "Hide all" : "Show all";
+  }
+
+  function renderQuickFilters() {
+    const root = $("quickFilters");
+    root.replaceChildren();
+    QUICK_GROUPS.forEach((feature) => {
+      const kinds = featureKinds(feature);
+      if (!kinds.length) return;
+      const enabledCount = kinds.filter((kind) => state.activeKinds.has(kind)).length;
+      const isActive = enabledCount === kinds.length;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quick-chip";
+      button.setAttribute("aria-pressed", String(isActive));
+      button.innerHTML = `<span class="chip-dot" aria-hidden="true"></span>${escapeHtml(feature.label)}`;
+      button.addEventListener("click", () => {
+        const next = !isActive;
+        kinds.forEach((kind) => next ? state.activeKinds.add(kind) : state.activeKinds.delete(kind));
+        updateVisibleLayers();
+      });
+      root.append(button);
+    });
+  }
+
+  function renderCategoryList() {
+    const root = $("categoryList");
+    if (!state.categories.length) return;
+    const groups = new Map();
+    state.categories.forEach((category) => {
+      if (!groups.has(category.group)) groups.set(category.group, []);
+      groups.get(category.group).push(category);
+    });
+    root.replaceChildren();
+    const groupOrder = ["Crime", "Places", "Activities", "Collectibles", "Other"];
+    const layerOrder = { gang: 0, bank: 1, jewelers: 2, smash: 3, card: 4 };
+    [...groups.entries()].sort(([a], [b]) => {
+      const aRank = groupOrder.indexOf(a) < 0 ? groupOrder.length : groupOrder.indexOf(a);
+      const bRank = groupOrder.indexOf(b) < 0 ? groupOrder.length : groupOrder.indexOf(b);
+      return aRank - bRank || a.localeCompare(b);
+    }).forEach(([group, categories]) => {
+      const section = document.createElement("section");
+      section.className = "category-group";
+      const heading = document.createElement("h3");
+      heading.className = "category-group-title";
+      heading.textContent = group;
+      section.append(heading);
+
+      categories.sort((a, b) => (layerOrder[a.kind] ?? 99) - (layerOrder[b.kind] ?? 99) || a.name.localeCompare(b.name)).forEach((category) => {
+        const row = document.createElement("div");
+        row.className = "category-row";
+        const icon = document.createElement("span");
+        icon.className = "category-icon";
+        icon.style.color = category.color;
+        icon.textContent = category.icon || "•";
+        icon.setAttribute("aria-hidden", "true");
+        const copy = document.createElement("span");
+        copy.className = "category-copy";
+        const nameLine = document.createElement("span");
+        nameLine.className = "category-name-line";
+        const name = document.createElement("span");
+        name.className = "category-name";
+        name.textContent = category.name;
+        nameLine.append(name);
+        if (category.subcategories?.length > 1) {
+          const expanded = state.expandedKinds.has(category.kind);
+          const childLabel = category.kind === "card" ? "card series" : category.kind === "gang" ? "gangs" : "subcategories";
+          const countLabel = category.kind === "card" ? "series" : category.kind === "gang" ? "gangs" : "types";
+          const expand = document.createElement("button");
+          expand.type = "button";
+          expand.className = "subcategory-expand";
+          expand.setAttribute("aria-expanded", String(expanded));
+          expand.setAttribute("aria-label", `${expanded ? "Hide" : "Show"} ${childLabel} for ${category.name}`);
+          expand.innerHTML = `<span>${category.subcategories.length} ${countLabel}</span><span class="chevron" aria-hidden="true">⌄</span>`;
+          expand.addEventListener("click", () => {
+            if (state.expandedKinds.has(category.kind)) state.expandedKinds.delete(category.kind);
+            else state.expandedKinds.add(category.kind);
+            renderCategoryList();
+          });
+          nameLine.append(expand);
+        }
+        const meta = document.createElement("span");
+        meta.className = "category-meta";
+        meta.textContent = `${(category.count || 0).toLocaleString()} mapped`;
+        copy.append(nameLine, meta);
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "switch";
+        toggle.setAttribute("role", "switch");
+        toggle.setAttribute("aria-label", `Show ${category.name}`);
+        toggle.setAttribute("aria-checked", String(state.activeKinds.has(category.kind)));
+        toggle.addEventListener("click", () => {
+          if (state.activeKinds.has(category.kind)) state.activeKinds.delete(category.kind);
+          else state.activeKinds.add(category.kind);
+          updateVisibleLayers();
+        });
+        row.append(icon, copy, toggle);
+        section.append(row);
+
+        if (category.subcategories?.length > 1) {
+          const subcategoryList = document.createElement("div");
+          subcategoryList.className = "subcategory-list";
+          subcategoryList.hidden = !state.expandedKinds.has(category.kind);
+          category.subcategories.forEach((subcategory) => {
+            const subcategoryRow = document.createElement("div");
+            subcategoryRow.className = "subcategory-row";
+            const subcategoryCopy = document.createElement("span");
+            subcategoryCopy.className = "subcategory-copy";
+            const subcategoryName = document.createElement("span");
+            subcategoryName.className = "subcategory-name";
+            subcategoryName.textContent = subcategory.label;
+            const subcategoryCount = document.createElement("span");
+            subcategoryCount.className = "subcategory-count";
+            const itemLabel = category.kind === "card"
+              ? (subcategory.count === 1 ? "card" : "cards")
+              : category.kind === "gang"
+                ? (subcategory.count === 1 ? "operation" : "operations")
+                : (subcategory.count === 1 ? "location" : "locations");
+            subcategoryCount.textContent = `${subcategory.count.toLocaleString()} ${itemLabel}`;
+            subcategoryCopy.append(subcategoryName, subcategoryCount);
+            const subcategoryToggle = document.createElement("button");
+            subcategoryToggle.type = "button";
+            subcategoryToggle.className = "switch subcategory-switch";
+            subcategoryToggle.setAttribute("role", "switch");
+            const toggleLabel = category.kind === "card" ? "series" : category.kind === "gang" ? "locations" : "type";
+            subcategoryToggle.setAttribute("aria-label", `Show ${subcategory.label} ${toggleLabel}`);
+            const selected = state.selectedSubcategories.get(category.kind);
+            subcategoryToggle.setAttribute("aria-checked", String(!selected || selected.has(subcategory.label)));
+            subcategoryToggle.addEventListener("click", () => toggleSubcategory(category, subcategory.label));
+            subcategoryRow.append(subcategoryCopy, subcategoryToggle);
+            subcategoryList.append(subcategoryRow);
+          });
+          section.append(subcategoryList);
+        }
+      });
+      root.append(section);
+    });
+  }
+
+  function showPlaceCard(record) {
+    $("placeCategory").textContent = recordCategoryLabel(record);
+    $("placeName").textContent = record.name;
+    $("placeArea").textContent = record.area || "Leonida";
+    const description = $("placeDescription");
+    const extraDescription = record.description || (record.kind === "card"
+      ? `The pin marks this card's listed location${record.area ? ` in ${record.area}` : ""}. No more specific community tip is available yet.`
+      : "");
+    description.textContent = extraDescription;
+    description.hidden = !extraDescription;
+    $("placeCard").hidden = false;
+  }
+
+  function closePlaceCard() {
+    $("placeCard").hidden = true;
+  }
+
+  function showSearchResults(query) {
+    const root = $("searchResults");
+    const normalized = query.trim().toLocaleLowerCase();
+    $("clearSearch").hidden = !query;
+    if (normalized.length < 2) {
+      root.hidden = true;
+      root.replaceChildren();
+      return;
+    }
+
+    const found = state.records.filter((record) => `${record.name} ${record.area} ${record.layerKinds.map(categoryLabel).join(" ")}`.toLocaleLowerCase().includes(normalized)).slice(0, 8);
+    root.replaceChildren();
+    root.hidden = false;
+    if (!found.length) {
+      const message = document.createElement("div");
+      message.className = "no-results";
+      message.textContent = "No matching places in the current community data.";
+      root.append(message);
+      return;
+    }
+
+    found.forEach((record) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "result-button";
+      const dot = document.createElement("span");
+      dot.className = "result-dot";
+      dot.style.backgroundColor = state.categoriesByKind.get(record.layerKinds.includes("jewelers") ? "jewelers" : record.kind)?.color || DEFAULT_KIND_COLOR;
+      const copy = document.createElement("span");
+      copy.className = "result-copy";
+      const name = document.createElement("span");
+      name.className = "result-name";
+      name.textContent = record.name;
+      const meta = document.createElement("span");
+      meta.className = "result-meta";
+      meta.textContent = `${recordCategoryLabel(record)} · ${record.area}`;
+      copy.append(name, meta);
+      button.append(dot, copy);
+      button.addEventListener("click", () => selectRecord(record));
+      root.append(button);
+    });
+  }
+
+  function selectRecord(record) {
+    state.activeKinds.add(record.kind);
+    updateVisibleLayers();
+    const marker = state.markersByRecord.get(record._key);
+    if (marker) {
+      state.map.flyTo(marker.getLatLng(), Math.max(state.map.getZoom(), 2.5), { duration: 0.55 });
+      window.setTimeout(() => marker.openPopup(), 580);
+    }
+    showPlaceCard(record);
+    $("searchResults").hidden = true;
+    $("locationSearch").blur();
+  }
+
+  function openFilterSheet() {
+    $("sheetBackdrop").hidden = false;
+    $("filterSheet").classList.add("open");
+    $("filterSheet").setAttribute("aria-hidden", "false");
+    document.body.classList.add("sheet-open");
+  }
+
+  function closeFilterSheet() {
+    $("filterSheet").classList.remove("open");
+    $("filterSheet").setAttribute("aria-hidden", "true");
+    document.body.classList.remove("sheet-open");
+    window.setTimeout(() => { $("sheetBackdrop").hidden = true; }, 250);
+  }
+
+  function attachControls() {
+    $("zoomIn").addEventListener("click", () => state.map.zoomIn());
+    $("zoomOut").addEventListener("click", () => state.map.zoomOut());
+    $("resetMap").addEventListener("click", () => state.map.fitBounds(state.initialBounds, { padding: [18, 18], animate: true }));
+    $("closePlace").addEventListener("click", closePlaceCard);
+    $("openFilters").addEventListener("click", openFilterSheet);
+    $("closeFilters").addEventListener("click", closeFilterSheet);
+    $("sheetBackdrop").addEventListener("click", closeFilterSheet);
+    $("toggleAll").addEventListener("click", () => {
+      if (state.activeKinds.size === state.categories.length) state.activeKinds.clear();
+      else {
+        state.categories.forEach((category) => state.activeKinds.add(category.kind));
+        state.selectedSubcategories.clear();
+      }
+      updateVisibleLayers();
+    });
+    $("locationSearch").addEventListener("input", (event) => showSearchResults(event.target.value));
+    $("locationSearch").addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.currentTarget.value = "";
+        showSearchResults("");
+        event.currentTarget.blur();
+      }
+      if (event.key === "Enter") {
+        const firstResult = $("searchResults").querySelector(".result-button");
+        if (firstResult) firstResult.click();
+      }
+    });
+    $("clearSearch").addEventListener("click", () => {
+      $("locationSearch").value = "";
+      showSearchResults("");
+      $("locationSearch").focus();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeFilterSheet();
+    });
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      state.installPrompt = event;
+      $("installButton").hidden = false;
+    });
+    $("installButton").addEventListener("click", async () => {
+      if (!state.installPrompt) {
+        alert("On iPhone, open this page in Safari, tap Share, then choose Add to Home Screen.");
+        return;
+      }
+      state.installPrompt.prompt();
+      await state.installPrompt.userChoice;
+      state.installPrompt = null;
+      $("installButton").hidden = true;
+    });
+  }
+
+  async function fetchJson(path) {
+    const response = await fetch(`${DATA_BASE}${path}`, { mode: "cors", cache: "no-cache" });
+    if (!response.ok) throw new Error(`Map data request failed (${response.status}).`);
+    return response.json();
+  }
+
+  async function loadData() {
+    const [rawCategories, rawLocations, rawPlaces] = await Promise.all([
+      fetchJson("/data/categories.json"),
+      fetchJson("/data/locations.json"),
+      fetchJson("/data/places.json").catch(() => []),
+    ]);
+
+    const categoryRows = toArray(rawCategories.kinds ?? rawCategories).map(normalizeCategory);
+    const records = [...toArray(rawLocations), ...toArray(rawPlaces)]
+      .map(normalizeRecord)
+      .filter(Boolean);
+
+    const seen = new Set();
+    state.records = records.filter((record) => {
+      const signature = `${record.kind}|${record.name.toLocaleLowerCase()}|${record.x.toFixed(2)}|${record.y.toFixed(2)}`;
+      if (seen.has(signature)) return false;
+      seen.add(signature);
+      return true;
+    });
+
+    const counts = new Map();
+    state.records.forEach((record) => counts.set(record.kind, (counts.get(record.kind) || 0) + 1));
+    const categories = categoryRows.filter((category) => counts.has(category.kind));
+    const known = new Set(categories.map((category) => category.kind));
+    counts.forEach((count, kind) => {
+      if (!known.has(kind)) categories.push(normalizeCategory({ kind, name: kind.replace(/[-_]+/g, " "), group: "Other", count }));
+    });
+    state.categories = categories.map((category) => ({ ...category, count: counts.get(category.kind) || 0 }));
+    const jewelers = state.records.filter((record) => /jewel|jewell/i.test(record.name));
+    if (jewelers.length) {
+      state.categories.push({ kind: "jewelers", name: "Jewelry stores", color: "#d4a746", icon: "💎", group: "Crime", count: jewelers.length, derived: true });
+      jewelers.forEach((record) => { record.layerKinds = [...new Set([...record.layerKinds, "jewelers"])]; });
+    }
+    const subtypeCounts = new Map();
+    state.records.forEach((record) => record.layerKinds.forEach((kind) => {
+      const label = subcategoryLabel(record, kind);
+      if (!label) return;
+      if (!subtypeCounts.has(kind)) subtypeCounts.set(kind, new Map());
+      const countsByLabel = subtypeCounts.get(kind);
+      countsByLabel.set(label, (countsByLabel.get(label) || 0) + 1);
+    }));
+    state.categories.forEach((category) => {
+      const countsByLabel = subtypeCounts.get(category.kind);
+      const maxSubcategories = category.kind === "card" ? 40 : 20;
+      if (!countsByLabel || countsByLabel.size < 2 || countsByLabel.size > maxSubcategories) return;
+      category.subcategories = [...countsByLabel.entries()]
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+    });
+    state.categoriesByKind = new Map(state.categories.map((category) => [category.kind, category]));
+
+    const settings = readFilterSettings();
+    state.activeKinds = settings.activeKinds;
+    state.selectedSubcategories = settings.selectedSubcategories;
+    buildMarkers();
+    renderCategoryList();
+    updateCounts();
+    $("statusLine").textContent = `${state.records.length.toLocaleString()} community locations loaded · Tap a pin for details`;
+  }
+
+  async function start() {
+    try {
+      initMap();
+      attachControls();
+      await loadData();
+    } catch (error) {
+      console.error(error);
+      $("statusLine").textContent = "Could not load map data. Check your connection, then refresh.";
+      $("mapBadgeText").textContent = "MAP DATA UNAVAILABLE";
+      $("categoryList").innerHTML = `<div class="no-results">${escapeHtml(error.message || "Map data is unavailable.")}</div>`;
+    }
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("./service-worker.js").catch((error) => console.info("Offline shell not enabled", error));
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", start);
+})();
