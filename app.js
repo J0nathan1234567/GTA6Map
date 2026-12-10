@@ -2,8 +2,8 @@
   "use strict";
 
   const DATA_BASE = "https://fbritoferreira.github.io/gta6";
-  const TILE_URL = `${DATA_BASE}/tiles/day/{z}/{z},{y},{x}.webp`;
-  const FILTERS_KEY = "leonida-map-filters-v4";
+  const TILE_URL = `${DATA_BASE}/tiles/night/{z}/{z},{y},{x}.webp`;
+  const FILTERS_KEY = "leonida-map-filters-v5";
   const COMPLETED_KEY = "leonida-map-completed-v1";
   const QUICK_GROUPS = [
     { id: "gangs", label: "Gang activity", match: /gang|hideout|illegal operation|gang operation/i },
@@ -136,8 +136,7 @@
         return { activeKinds, selectedSubcategories };
       }
     } catch { /* Use the starter layers when saved settings are unavailable. */ }
-    const starter = QUICK_GROUPS.filter((feature) => feature.id !== "activities").flatMap(featureKinds);
-    return { activeKinds: new Set(starter), selectedSubcategories: new Map() };
+    return { activeKinds: new Set(), selectedSubcategories: new Map() };
   }
 
   function saveFilterSettings() {
