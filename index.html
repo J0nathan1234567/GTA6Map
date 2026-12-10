@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="./styles.css?v=6" />
+    <link rel="stylesheet" href="./styles.css?v=7" />
   </head>
   <body>
     <main id="app">
@@ -58,6 +58,7 @@
           <h2 id="placeName"></h2>
           <p id="placeArea" class="place-area"></p>
           <p id="placeDescription" class="place-description" hidden></p>
+          <button id="collectToggle" class="collect-toggle" type="button" aria-pressed="false" hidden>＋ Mark as collected</button>
         </div>
         <div class="map-credit">Map data: Open GTA 6 Map · CC BY 4.0</div>
       </section>
@@ -76,6 +77,8 @@
         <div id="quickFilters" class="quick-filters" aria-label="Quick map filters"></div>
         <p id="statusLine" class="status-line" role="status">Loading the community map…</p>
       </section>
+
+      <section class="progress-panel" aria-label="Collectible progress"><div class="progress-heading"><div><p class="eyebrow">YOUR LEONIDA CHECKLIST</p><h2>Collectible progress</h2></div><span id="progressPercent" class="progress-percent">0%</span></div><div class="progress-track" id="progressBar" role="progressbar" aria-label="Collectibles completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progressFill" class="progress-fill"></span></div><p id="progressSummary" class="progress-summary">Loading collectible locations…</p><div id="progressBreakdown" class="progress-breakdown"></div><button id="resetProgress" class="reset-progress" type="button">Reset checklist</button></section>
 
       <footer class="app-footer">
         Independent fan project · Not affiliated with Rockstar Games or Take-Two
@@ -104,6 +107,6 @@
 
     <noscript>This map needs JavaScript to load map tiles and location filters.</noscript>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-    <script src="./app.js?v=8" defer></script>
+    <script src="./app.js?v=9" defer></script>
   </body>
 </html>
