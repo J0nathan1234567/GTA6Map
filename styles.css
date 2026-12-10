@@ -209,3 +209,21 @@ html,body,#app{background:var(--paper)}body{color:var(--ink)}.topbar{background:
 .achievement-empty{color:#c9bad5;font-size:11px}
 .map-pin{border-color:rgba(255,255,255,.9)}
 @media(max-width:420px){.achievement-panel{margin-right:12px;margin-left:12px}.achievement-grid{gap:6px}.achievement-card{padding:8px}}
+
+/* GTA VI achievement guide */
+.achievement-summary{margin:4px 0 0;color:#c9bad5;font-size:9px}
+.achievement-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px;color:#a99ab8;font-size:9px}
+.achievement-grid{display:grid;grid-template-columns:1fr;gap:7px}
+.gta-achievement{display:block;min-height:0;padding:10px;border:1px solid rgba(184,140,255,.2);border-radius:12px;background:rgba(16,13,32,.58);opacity:.78}
+.gta-achievement.unlocked{border-color:rgba(53,221,213,.5);background:linear-gradient(110deg,rgba(53,221,213,.12),rgba(255,101,184,.07));opacity:1}
+.achievement-card-top{display:flex;align-items:center;gap:8px}
+.achievement-card-top .achievement-icon{flex:0 0 28px;grid-row:auto}
+.achievement-card-top strong{flex:1;min-width:0;color:#fff3fb;font-size:11px}
+.achievement-points{color:#ffb36e;font-size:10px;font-weight:850}
+.achievement-detail{display:block;margin:7px 0 8px 36px;color:#c9bad5;font-size:9px;line-height:1.4}
+.achievement-card-bottom{display:flex;align-items:center;justify-content:space-between;margin-left:36px}
+.achievement-card-bottom small{color:#aa9bb8;font-size:8px;font-weight:850;letter-spacing:.1em}
+.gta-achievement.unlocked .achievement-card-bottom small{color:#35ddd5}
+.achievement-check{padding:5px 9px;border:1px solid rgba(53,221,213,.35);border-radius:999px;background:#1a303b;color:#d8fffa;font-size:9px;font-weight:800}
+.gta-achievement.unlocked .achievement-check{border-color:rgba(255,101,184,.45);background:#3c2140;color:#ffd5eb}
+.achievement-source{margin:11px 0 0;color:#9588a5;font-size:8px;line-height:1.4}
