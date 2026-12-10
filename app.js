@@ -173,6 +173,13 @@
     updateVisibleLayers();
   }
 
+  function fitMapToIsland(animate = false) {
+    // Keep the full island centered, but start closer so the surrounding empty
+    // map area is cropped away on both desktop and mobile.
+    state.map.fitBounds(state.initialBounds, { padding: [18, 18], animate });
+    state.map.setZoom(Math.min(7, state.map.getZoom() + 1.25), { animate });
+  }
+
   function initMap() {
     if (!window.L) throw new Error("The map library did not load. Check your internet connection and refresh.");
     state.map = L.map("map", {
@@ -197,7 +204,7 @@
       crossOrigin: true,
     }).addTo(state.map);
 
-    state.map.fitBounds(state.initialBounds, { padding: [18, 18] });
+    fitMapToIsland();
     state.map.on("click", () => closePlaceCard());
   }
 
@@ -593,7 +600,7 @@
   function attachControls() {
     $("zoomIn").addEventListener("click", () => state.map.zoomIn());
     $("zoomOut").addEventListener("click", () => state.map.zoomOut());
-    $("resetMap").addEventListener("click", () => state.map.fitBounds(state.initialBounds, { padding: [18, 18], animate: true }));
+    $("resetMap").addEventListener("click", () => fitMapToIsland(true));
     $("closePlace").addEventListener("click", closePlaceCard);
     $("collectToggle").addEventListener("click",()=>{if(state.selectedRecord)toggleCollected(state.selectedRecord);});
     $("revealAchievements")?.addEventListener("click",()=>{revealGta6Spoilers=!revealGta6Spoilers;renderAchievements();});
