@@ -4,6 +4,7 @@
   const DATA_BASE = "https://fbritoferreira.github.io/gta6";
   const TILE_URL = `${DATA_BASE}/tiles/day/{z}/{z},{y},{x}.webp`;
   const FILTERS_KEY = "leonida-map-filters-v4";
+  const COMPLETED_KEY = "leonida-map-completed-v1";
   const QUICK_GROUPS = [
     { id: "gangs", label: "Gang activity", match: /gang|hideout|illegal operation|gang operation/i },
     { id: "banks", label: "Banks", match: /bank|vault/i },
@@ -31,6 +32,8 @@
     get(key) { try { return localStorage.getItem(key); } catch { return null; } },
     set(key, value) { try { localStorage.setItem(key, value); } catch { /* Private browsing can disable storage. */ } },
   };
+
+  const completedRecords = new Set((() => { try { return JSON.parse(safeStorage.get(COMPLETED_KEY) || "[]"); } catch { return []; } })());
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -196,19 +199,27 @@
     return `<span class="popup-name">${escapeHtml(record.name)}</span><span class="popup-category">${escapeHtml(category?.icon || "•")} ${escapeHtml(recordCategoryLabel(record))}</span>`;
   }
 
+  function isCollectibleRecord(record) {
+    const categoryText=record.layerKinds.map(kind=>{const category=state.categoriesByKind.get(kind);return `${kind} ${category?.name||""} ${category?.group||""}`;}).join(" ");
+    return /collectible|card|stash|cache|hidden package|action figure|bobblehead|jack.?olantern|wanted poster|voodoo relic/i.test(`${categoryText} ${record.name} ${record.type}`);
+  }
+  function updateProgress() {
+    const items=state.records.filter(isCollectibleRecord),done=items.filter(record=>completedRecords.has(record._key)).length,percent=items.length?Math.round(done/items.length*100):0;
+    $("progressPercent").textContent=`${percent}%`;$("progressSummary").textContent=items.length?`${done.toLocaleString()} of ${items.length.toLocaleString()} collectibles completed`:"No collectible categories found in the current map data.";
+    $("progressFill").style.width=`${percent}%`;$("progressBar").setAttribute("aria-valuenow",String(percent));
+    const counts=new Map();items.forEach(record=>{const label=recordCategoryLabel(record);if(!counts.has(label))counts.set(label,{total:0,done:0});const item=counts.get(label);item.total++;if(completedRecords.has(record._key))item.done++;});
+    $("progressBreakdown").replaceChildren();[...counts.entries()].sort(([a],[b])=>a.localeCompare(b)).forEach(([label,item])=>{const chip=document.createElement("span");chip.className="progress-chip";chip.textContent=`${label}: ${item.done}/${item.total}`;$("progressBreakdown").append(chip);});
+    const button=$("collectToggle");if(button&&state.selectedRecord){const marked=completedRecords.has(state.selectedRecord._key);button.textContent=marked?"✓ Collected":"＋ Mark as collected";button.setAttribute("aria-pressed",String(marked));button.hidden=!isCollectibleRecord(state.selectedRecord);}
+  }
+  function toggleCollected(record){if(completedRecords.has(record._key))completedRecords.delete(record._key);else completedRecords.add(record._key);safeStorage.set(COMPLETED_KEY,JSON.stringify([...completedRecords]));updateProgress();}
+
   function buildMarkers() {
     const canvas = L.canvas({ padding: 0.5 });
     state.records.forEach((record) => {
       const category = state.categoriesByKind.get(record.layerKinds.includes("jewelers") ? "jewelers" : record.kind);
       const color = category?.color || DEFAULT_KIND_COLOR;
-      const marker = L.circleMarker([-record.y, record.x], {
-        renderer: canvas,
-        radius: 5,
-        color: "#fffdf4",
-        weight: 1.5,
-        fillColor: color,
-        fillOpacity: 0.94,
-      });
+      const markerIcon=L.divIcon({className:"map-pin-wrap",html:`<span class="map-pin" style="--pin-color:${escapeHtml(color)}"><span>${escapeHtml(category?.icon||"•")}</span></span>`,iconSize:[29,36],iconAnchor:[14,33],popupAnchor:[0,-31]});
+      const marker=L.marker([-record.y,record.x],{icon:markerIcon,riseOnHover:true});
       marker.options.layerKinds = record.layerKinds;
       marker.options.record = record;
       marker.bindPopup(markerHtml(record), { closeButton: false, offset: [0, -2], autoPanPadding: [24, 60] });
@@ -384,6 +395,7 @@
   }
 
   function showPlaceCard(record) {
+    state.selectedRecord=record;
     $("placeCategory").textContent = recordCategoryLabel(record);
     $("placeName").textContent = record.name;
     $("placeArea").textContent = record.area || "Leonida";
@@ -394,6 +406,7 @@
     description.textContent = extraDescription;
     description.hidden = !extraDescription;
     $("placeCard").hidden = false;
+    updateProgress();
   }
 
   function closePlaceCard() {
@@ -475,6 +488,8 @@
     $("zoomOut").addEventListener("click", () => state.map.zoomOut());
     $("resetMap").addEventListener("click", () => state.map.fitBounds(state.initialBounds, { padding: [18, 18], animate: true }));
     $("closePlace").addEventListener("click", closePlaceCard);
+    $("collectToggle").addEventListener("click",()=>{if(state.selectedRecord)toggleCollected(state.selectedRecord);});
+    $("resetProgress").addEventListener("click",()=>{if(!completedRecords.size||!window.confirm("Reset all collectible progress on this device?"))return;completedRecords.clear();safeStorage.set(COMPLETED_KEY,"[]");updateProgress();});
     $("openFilters").addEventListener("click", openFilterSheet);
     $("closeFilters").addEventListener("click", closeFilterSheet);
     $("sheetBackdrop").addEventListener("click", closeFilterSheet);
@@ -579,6 +594,7 @@
         .sort((a, b) => a.label.localeCompare(b.label));
     });
     state.categoriesByKind = new Map(state.categories.map((category) => [category.kind, category]));
+    updateProgress();
 
     const settings = readFilterSettings();
     state.activeKinds = settings.activeKinds;
