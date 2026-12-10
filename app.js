@@ -216,41 +216,106 @@
     $("progressFill").style.width=`${percent}%`;$("progressBar").setAttribute("aria-valuenow",String(percent));
     const counts=new Map();items.forEach(record=>{const label=recordCategoryLabel(record);if(!counts.has(label))counts.set(label,{total:0,done:0});const item=counts.get(label);item.total++;if(completedRecords.has(record._key))item.done++;});
     $("progressBreakdown").replaceChildren();[...counts.entries()].sort(([a],[b])=>a.localeCompare(b)).forEach(([label,item])=>{const chip=document.createElement("span");chip.className="progress-chip";chip.textContent=`${label}: ${item.done}/${item.total}`;$("progressBreakdown").append(chip);});
-    renderAchievements(items, done, percent, counts);
+    renderAchievements();
     const button=$("collectToggle");if(button&&state.selectedRecord){const marked=completedRecords.has(state.selectedRecord._key);button.textContent=marked?"✓ Collected":"＋ Mark as collected";button.setAttribute("aria-pressed",String(marked));button.hidden=!isCollectibleRecord(state.selectedRecord);}
   }
-  function renderAchievements(items, done, percent, counts) {
-    const milestones = [
-      { id: "first", icon: "✦", title: "First Find", detail: "Collect your first item", unlocked: done >= 1 },
-      { id: "ten", icon: "🔟", title: "Getting Started", detail: "Collect 10 items", unlocked: done >= 10 },
-      { id: "quarter", icon: "🌴", title: "Quarter Way", detail: "Reach 25% completion", unlocked: percent >= 25 && items.length > 0 },
-      { id: "half", icon: "🌅", title: "Vice City Regular", detail: "Reach 50% completion", unlocked: percent >= 50 && items.length > 0 },
-      { id: "threequarter", icon: "💎", title: "Treasure Hunter", detail: "Reach 75% completion", unlocked: percent >= 75 && items.length > 0 },
-      { id: "all", icon: "🏆", title: "Leonida Legend", detail: "Complete every tracked collectible", unlocked: items.length > 0 && done === items.length },
-      ...[...counts.entries()].filter(([, value]) => value.total > 0).map(([label, value]) => ({
-        id: `category-${label}`, icon: "★", title: `${label} Specialist`, detail: `Complete all ${value.total} in this category`, unlocked: value.done === value.total
-      }))
-    ];
+  const GTA6_ACHIEVEMENTS = [
+    ["vice-price","Vice Got a Price!","Earn the full award set and become a Leonida Legend.",0,"Platinum",false],
+    ["long-road","A Long Road","Reach 100% game completion.",100,"Gold",false],
+    ["stunts","Cunning Stunts","Complete 250 stunts.",40,"Silver",false],
+    ["master-none","Master of None","Try all 9 activity types at least once.",20,"Bronze",false],
+    ["shootist","The Shootist","Earn gold in all 42 Shooting Range challenges.",40,"Silver",false],
+    ["top-fun","Top Fun","Win a drone race at all 14 locations.",15,"Bronze",false],
+    ["cash-kudos","Earn Cash, Not Kudos","Win 20 different races.",20,"Bronze",false],
+    ["baited","Baited My Tackle","Beat Cal in a fishing challenge.",10,"Bronze",false],
+    ["stick-fiddler","Stick Fiddler","Finish an arcade game.",10,"Bronze",false],
+    ["strangers","Strangers & Freaks","Complete 8 stranger mission strands across Leonida.",30,"Silver",false],
+    ["positive-mind","Positive Mental Attitude","Meditate at all 18 meditation spots.",10,"Bronze",false],
+    ["deck","Don't Touch My Deck","Complete 3 collectible card sets.",30,"Silver",false],
+    ["wainkan","You WAiNKer!","Use WAiNK at 100 different locations.",30,"Silver",false],
+    ["one-last","One Last Thing","Complete 50 challenges.",5,"Bronze",false],
+    ["hot-together","Hot Together","Escape a 4-star Wanted Level with your partner.",20,"Bronze",false],
+    ["retail","Retail Therapy","Rob 3 shops in a row with your partner without losing your Wanted Level.",20,"Bronze",false],
+    ["whip","Whip It Good","Discover 100 vehicles.",20,"Bronze",false],
+    ["gunslinger","Gunslinger","Take down 5 enemies with one use of Combat Focus.",10,"Bronze",false],
+    ["sneakthief","Sneakthief","Rob a jewelry store without being detected.",10,"Bronze",false],
+    ["withdrawal","Maximum Withdrawal","Rob 5 bank vaults and escape.",40,"Silver",false],
+    ["blitz","A Classic Blitz Play","Rob an armored truck and get away.",10,"Bronze",false],
+    ["goodtime","The Goodtime State","Explore all of Leonida.",20,"Bronze",false],
+    ["pest-control","Pest Control","Rob an illegal operation for each of the 9 gangs.",20,"Bronze",false],
+    ["dime","Dime on the Dollar","Launder $250,000 in marked bills through your contacts.",20,"Bronze",false],
+    ["treat","Treat Yo Self","Spend $100,000 across shops.",15,"Bronze",false],
+    ["little-boxes","Little Boxes","Purchase all 8 garage properties.",15,"Bronze",false],
+    ["on-spot","On the Spot","Register 10 vehicles in the Scooter Bros app.",15,"Bronze",false],
+    ["just-paradise","Just Like Paradise","Complete Gone Fishing.",5,"Bronze",true],
+    ["paradise-lost","Paradise Lost","Complete Chapter 1.",20,"Bronze",true],
+    ["drug-money","T**s Ass Drug Money","Complete Chapter 2.",20,"Bronze",true],
+    ["vice-baby","Vice City, Baby!","Complete Chapter 3.",20,"Bronze",true],
+    ["world-ma","Top Of The World, Ma","Complete Chapter 4.",20,"Bronze",true],
+    ["know-off","You Gotta Know When to Get Off","Complete the final story mission.",50,"Gold",true],
+    ["trust","Trust","Complete Breakfast Run.",10,"Bronze",true],
+    ["break-bank","Break the Bank","Complete The Cartel Heist.",25,"Bronze",true],
+    ["family","Family Matters","Complete Child's Play.",15,"Bronze",true],
+    ["dwnfall","DWNFALL","Complete Headliners.",15,"Bronze",true],
+    ["hijacked","Hi-Jacked","Complete VCIA Takedown.",25,"Bronze",true],
+    ["snow","Snow Storm","Complete Operation Savage Glory.",25,"Bronze",true],
+    ["rehab","Road to Rehabilitation","Finish Andy's mission strand.",15,"Bronze",true],
+    ["boat","This Was No Boat Accident","Finish Kenton's mission strand.",15,"Bronze",true],
+    ["lone-rider","The Lone Rider","Finish Billy's mission strand.",15,"Bronze",true],
+    ["supply","Supply & Demand","Finish Randy's mission strand.",20,"Bronze",true],
+    ["spin","Spin On This!","Finish Tyrone's mission strand.",15,"Bronze",true],
+    ["fair-game","Fair Game","Find and hunt one of the unique animals Bret wants.",15,"Bronze",true],
+    ["catch-me","Catch Me If You Can","Make an unscheduled departure from VCIA.",10,"Bronze",true],
+    ["tank","Challenging Tank","The listing uses a Rhino tank joke; the exact task is unclear.",10,"Bronze",true],
+    ["beginning","In The Beginning...","Enjoy a cocktail with a view over Ocean Beach.",5,"Bronze",true],
+    ["capital","Capital Offense","Smash your way out of a vehicle showroom.",5,"Bronze",true],
+    ["bowling","Let's Go Bowling","Bowl at Kolt & Associates' bowling alley.",5,"Bronze",true],
+    ["personal-best","Personal Best","The listing hints at a partnership with mass appeal; exact task is unclear.",5,"Bronze",true],
+    ["actions","Actions Speak Louder","The listing hints at choices made for better or worse.",5,"Bronze",true],
+    ["bad-luck","Bad Luck, I Guess","The listing hints that a second attempt is the charm.",5,"Bronze",true],
+    ["truth","The Truth Is Out There","The listing gives a cryptic hint; exact task is unclear.",5,"Bronze",true],
+    ["ten-pin","Ten Pin","Knock people over with a melee attack while riding past.",5,"Bronze",true]
+  ];
+  const GTA6_ACHIEVEMENTS_KEY = "leonida-gta6-achievements-v1";
+  const earnedGta6Achievements = new Set((() => { try { return JSON.parse(safeStorage.get(GTA6_ACHIEVEMENTS_KEY) || "[]"); } catch { return []; } })());
+  let revealGta6Spoilers = false;
+
+  function renderAchievements() {
     const root = $("achievementGrid");
     if (!root) return;
     root.replaceChildren();
-    const unlocked = milestones.filter(item => item.unlocked).length;
-    $("achievementCount").textContent = `${unlocked} / ${milestones.length} unlocked`;
-    milestones.forEach(item => {
+    const earned = earnedGta6Achievements.size;
+    $("achievementCount").textContent = `${earned} / ${GTA6_ACHIEVEMENTS.length} unlocked`;
+    const earnedPoints = GTA6_ACHIEVEMENTS.filter(item => earnedGta6Achievements.has(item[0])).reduce((sum,item)=>sum+item[3],0);
+    const summary = $("achievementSummary");
+    if (summary) summary.textContent = `${earnedPoints} / 1,000 Gamerscore · Xbox list`;
+    GTA6_ACHIEVEMENTS.forEach((item,index) => {
+      const [id,name,detail,points,grade,spoiler] = item;
+      const isEarned = earnedGta6Achievements.has(id);
+      const hidden = spoiler && !revealGta6Spoilers;
       const card = document.createElement("article");
-      card.className = `achievement-card${item.unlocked ? " unlocked" : ""}`;
-      const icon = document.createElement("span");
-      icon.className = "achievement-icon";
-      icon.textContent = item.icon;
-      const title = document.createElement("strong");
-      title.textContent = item.title;
-      const detail = document.createElement("span");
-      detail.textContent = item.detail;
-      const status = document.createElement("small");
-      status.textContent = item.unlocked ? "UNLOCKED" : "LOCKED";
-      card.append(icon, title, detail, status);
-      root.append(card);
+      card.className = `achievement-card gta-achievement${isEarned ? " unlocked" : ""}`;
+      const top = document.createElement("div"); top.className = "achievement-card-top";
+      const icon = document.createElement("span"); icon.className = "achievement-icon";
+      icon.textContent = hidden ? "🔒" : (grade === "Platinum" ? "🏆" : grade === "Gold" ? "🥇" : grade === "Silver" ? "🥈" : "🏅");
+      const title = document.createElement("strong"); title.textContent = hidden ? `Secret Achievement #${index+1}` : name;
+      const pointsLabel = document.createElement("span"); pointsLabel.className = "achievement-points"; pointsLabel.textContent = `${points}G`;
+      top.append(icon,title,pointsLabel);
+      const description = document.createElement("span"); description.className = "achievement-detail";
+      description.textContent = hidden ? "Story-related achievement. Reveal spoilers to see its name and unlock requirement." : detail;
+      const bottom = document.createElement("div"); bottom.className = "achievement-card-bottom";
+      const status = document.createElement("small"); status.textContent = isEarned ? "UNLOCKED" : (spoiler ? "SECRET" : grade.toUpperCase());
+      const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "achievement-check";
+      toggle.setAttribute("aria-pressed",String(isEarned)); toggle.textContent = isEarned ? "✓ Earned" : "＋ Mark earned";
+      toggle.addEventListener("click",()=>{
+        if(earnedGta6Achievements.has(id)) earnedGta6Achievements.delete(id); else earnedGta6Achievements.add(id);
+        safeStorage.set(GTA6_ACHIEVEMENTS_KEY,JSON.stringify([...earnedGta6Achievements]));
+        renderAchievements();
+      });
+      bottom.append(status,toggle); card.append(top,description,bottom); root.append(card);
     });
+    const reveal = $("revealAchievements");
+    if (reveal) reveal.textContent = revealGta6Spoilers ? "Hide story spoilers" : "Reveal story spoilers";
   }
 
   function toggleCollected(record){if(completedRecords.has(record._key))completedRecords.delete(record._key);else completedRecords.add(record._key);safeStorage.set(COMPLETED_KEY,JSON.stringify([...completedRecords]));updateProgress();}
@@ -531,6 +596,7 @@
     $("resetMap").addEventListener("click", () => state.map.fitBounds(state.initialBounds, { padding: [18, 18], animate: true }));
     $("closePlace").addEventListener("click", closePlaceCard);
     $("collectToggle").addEventListener("click",()=>{if(state.selectedRecord)toggleCollected(state.selectedRecord);});
+    $("revealAchievements")?.addEventListener("click",()=>{revealGta6Spoilers=!revealGta6Spoilers;renderAchievements();});
     $("resetProgress").addEventListener("click",()=>{if(!completedRecords.size||!window.confirm("Reset all collectible progress on this device?"))return;completedRecords.clear();safeStorage.set(COMPLETED_KEY,"[]");updateProgress();});
     $("openFilters").addEventListener("click", openFilterSheet);
     $("closeFilters").addEventListener("click", closeFilterSheet);
