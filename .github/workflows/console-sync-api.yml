@@ -1,0 +1,27 @@
+name: Console sync API checks
+
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/console-sync-api.yml"
+  push:
+    branches:
+      - "feature/console-player-progress"
+    paths:
+      - "server/**"
+      - ".github/workflows/console-sync-api.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate API syntax
+        working-directory: server
+        run: |
+          npm install --ignore-scripts
+          npm test

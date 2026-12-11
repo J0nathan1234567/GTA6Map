@@ -662,6 +662,152 @@
     window.setTimeout(() => { $("sheetBackdrop").hidden = true; }, 250);
   }
 
+
+  const PLATFORM_API_BASE = "/api/platform";
+  let platformCsrfToken = "";
+
+  function setPlatformMessage(message, tone = "") {
+    const node = $("platformSyncMessage");
+    if (!node) return;
+    node.textContent = message;
+    node.dataset.tone = tone;
+  }
+
+  function currentProgressBackup() {
+    return {
+      format: "leonida-progress-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      collectibles: [...completedRecords],
+      activitiesAndDiscoveries: [...journeyCompletedRecords],
+      achievements: [...earnedGta6Achievements],
+    };
+  }
+
+  function exportProgressBackup() {
+    const blob = new Blob([JSON.stringify(currentProgressBackup(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "leonida-progress-backup.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setPlatformMessage("Progress backup exported. Keep the JSON file somewhere safe.");
+  }
+
+  async function importProgressBackup(file) {
+    if (!file) return;
+    try {
+      const backup = JSON.parse(await file.text());
+      if (backup?.format !== "leonida-progress-backup" || backup.version !== 1 ||
+          !Array.isArray(backup.collectibles) || !Array.isArray(backup.activitiesAndDiscoveries) ||
+          !Array.isArray(backup.achievements)) {
+        throw new Error("That file is not a supported Leonida progress backup.");
+      }
+      if (!window.confirm("Replace the progress saved on this device with the backup?")) return;
+      completedRecords.clear();
+      journeyCompletedRecords.clear();
+      earnedGta6Achievements.clear();
+      backup.collectibles.forEach((id) => completedRecords.add(String(id)));
+      backup.activitiesAndDiscoveries.forEach((id) => journeyCompletedRecords.add(String(id)));
+      backup.achievements.forEach((id) => earnedGta6Achievements.add(String(id)));
+      safeStorage.set(COMPLETED_KEY, JSON.stringify([...completedRecords]));
+      safeStorage.set(JOURNEY_COMPLETED_KEY, JSON.stringify([...journeyCompletedRecords]));
+      safeStorage.set(GTA6_ACHIEVEMENTS_KEY, JSON.stringify([...earnedGta6Achievements]));
+      updateProgress();
+      setPlatformMessage("Backup imported. Your map checklist and achievement progress have been restored.", "success");
+    } catch (error) {
+      setPlatformMessage(error.message || "Could not read that backup file.", "error");
+    }
+  }
+
+  async function requestPlatformApi(path, options = {}) {
+    const response = await fetch(`${PLATFORM_API_BASE}${path}`, {
+      ...options,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(platformCsrfToken && options.method && options.method !== "GET" ? { "X-CSRF-Token": platformCsrfToken } : {}), ...(options.headers || {}) },
+    });
+    if (!response.ok) {
+      if (response.status === 404 || response.status === 405) throw new Error("The secure console account service is not installed on this site yet.");
+      throw new Error(`Console sync service returned ${response.status}.`);
+    }
+    return response.json();
+  }
+
+  function applyPlatformStatus(status) {
+    const connected = new Set(status?.connectedPlatforms || []);
+    $("playstationStatus").textContent = connected.has("playstation") ? "Connected" : "Not connected";
+    $("xboxStatus").textContent = connected.has("xbox") ? "Connected" : "Not connected";
+    $("playstationStatus").classList.toggle("is-connected", connected.has("playstation"));
+    $("xboxStatus").classList.toggle("is-connected", connected.has("xbox"));
+    if (status?.authUrls) {
+      ["playstation", "xbox"].forEach((platform) => {
+        const url = status.authUrls[platform];
+        const node = document.querySelector(`[data-connect-platform="${platform}"]`);
+        if (node && typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) {
+          node.hidden = false;
+          node.onclick = () => { location.href = url; };
+        }
+      });
+    }
+  }
+
+  async function syncConsoleProgress(automatic = false) {
+    const button = $("syncPlatforms");
+    if (!automatic) {
+      button.disabled = true;
+      button.textContent = "Syncing…";
+    }
+    try {
+      const result = await requestPlatformApi("/sync", { method: "POST", body: JSON.stringify({ trigger: automatic ? "app-open" : "manual" }) });
+      applyPlatformStatus(result);
+      const earnedIds = Array.isArray(result.achievements) ? result.achievements : [];
+      earnedIds.forEach((id) => earnedGta6Achievements.add(String(id)));
+      if (earnedIds.length) safeStorage.set(GTA6_ACHIEVEMENTS_KEY, JSON.stringify([...earnedGta6Achievements]));
+      updateProgress();
+      if (result.syncAvailable === false) {
+        setPlatformMessage(result.message || "Console account sync is not configured yet. Your local map progress is safe.", "error");
+        return;
+      }
+      const minutes = Number(result.playtimeMinutes);
+      const playtime = Number.isFinite(minutes) && minutes >= 0 ? ` · ${Math.floor(minutes / 60)}h ${minutes % 60}m playtime reported` : "";
+      setPlatformMessage(`Console progress synced successfully${playtime}.`, "success");
+    } catch (error) {
+      if (!automatic) setPlatformMessage(error.message || "Console sync could not be completed.", "error");
+      else setPlatformMessage("Automatic sync is waiting for the secure PlayStation / Xbox account service to be configured.");
+    } finally {
+      if (!automatic) {
+        button.disabled = false;
+        button.textContent = "↻ Sync console progress";
+      }
+    }
+  }
+
+  async function checkConsoleConnectionsOnOpen() {
+    try {
+      const status = await requestPlatformApi("/status", { method: "GET", headers: {} });
+      platformCsrfToken = typeof status.csrfToken === "string" ? status.csrfToken : "";
+      applyPlatformStatus(status);
+      if ((status.connectedPlatforms || []).length) await syncConsoleProgress(true);
+      else setPlatformMessage("No console accounts connected yet. Your existing local progress is safe.");
+    } catch {
+      setPlatformMessage("Secure account linking is not configured on this static site yet. No console password or token is requested here.");
+    }
+  }
+
+  function attachPlatformControls() {
+    $("syncPlatforms")?.addEventListener("click", () => syncConsoleProgress(false));
+    $("exportProgress")?.addEventListener("click", exportProgressBackup);
+    $("importProgress")?.addEventListener("click", () => $("progressBackupFile").click());
+    $("progressBackupFile")?.addEventListener("change", (event) => {
+      importProgressBackup(event.target.files?.[0]);
+      event.target.value = "";
+    });
+    checkConsoleConnectionsOnOpen();
+  }
+
   function attachControls() {
     $("zoomIn").addEventListener("click", () => state.map.zoomIn());
     $("zoomOut").addEventListener("click", () => state.map.zoomOut());
@@ -798,6 +944,7 @@
     try {
       initMap();
       attachControls();
+      attachPlatformControls();
       await loadData();
     } catch (error) {
       console.error(error);
