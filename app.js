@@ -5,6 +5,7 @@
   const TILE_URL = `${DATA_BASE}/tiles/night/{z}/{z},{y},{x}.webp`;
   const FILTERS_KEY = "leonida-map-filters-v5";
   const COMPLETED_KEY = "leonida-map-completed-v1";
+  const JOURNEY_COMPLETED_KEY = "leonida-map-journey-completed-v1";
   const QUICK_GROUPS = [
     { id: "gangs", label: "Gang activity", match: /gang|hideout|illegal operation|gang operation/i },
     { id: "banks", label: "Banks", match: /bank|vault/i },
@@ -33,7 +34,8 @@
     set(key, value) { try { localStorage.setItem(key, value); } catch { /* Private browsing can disable storage. */ } },
   };
 
-  const completedRecords = new Set((() => { try { return JSON.parse(safeStorage.get(COMPLETED_KEY) || "[]"); } catch { return []; } })());
+  const completedRecords = new Set((() => { try { const value = JSON.parse(safeStorage.get(COMPLETED_KEY) || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } })());
+  const journeyCompletedRecords = new Set((() => { try { const value = JSON.parse(safeStorage.get(JOURNEY_COMPLETED_KEY) || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } })());
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -217,14 +219,74 @@
     const categoryText=record.layerKinds.map(kind=>{const category=state.categoriesByKind.get(kind);return `${kind} ${category?.name||""} ${category?.group||""}`;}).join(" ");
     return /collectible|card|stash|cache|hidden package|action figure|bobblehead|jack.?olantern|wanted poster|voodoo relic/i.test(`${categoryText} ${record.name} ${record.type}`);
   }
+  function isActivityRecord(record) {
+    const categoryText = record.layerKinds.map((kind) => {
+      const category = state.categoriesByKind.get(kind);
+      return `${kind} ${category?.name || ""} ${category?.group || ""}`;
+    }).join(" ");
+    return /activity|activities|race|stunt|challenge|sport|golf|fishing|hunting|diving|basketball|time trial|under the bridge|knife flight|parachut|arcade|shooting range|meditation|drone/i.test(`${categoryText} ${record.name} ${record.type}`);
+  }
+
+  function updateJourneyDashboard() {
+    const collectibles = state.records.filter(isCollectibleRecord);
+    const activities = state.records.filter((record) => !isCollectibleRecord(record) && isActivityRecord(record));
+    const discoveries = state.records.filter((record) => !isCollectibleRecord(record) && !isActivityRecord(record));
+    const stats = [
+      { id: "Collectibles", total: collectibles.length, done: collectibles.filter((record) => completedRecords.has(record._key)).length },
+      { id: "Achievements", total: GTA6_ACHIEVEMENTS.length, done: GTA6_ACHIEVEMENTS.filter((item) => earnedGta6Achievements.has(item[0])).length },
+      { id: "Activities", total: activities.length, done: activities.filter((record) => journeyCompletedRecords.has(record._key)).length },
+      { id: "Discoveries", total: discoveries.length, done: discoveries.filter((record) => journeyCompletedRecords.has(record._key)).length },
+    ];
+    const total = stats.reduce((sum, item) => sum + item.total, 0);
+    const done = stats.reduce((sum, item) => sum + item.done, 0);
+    const percent = total ? Math.round(done / total * 100) : 0;
+    $("journeyPercent").textContent = `${percent}%`;
+    $("journeySummary").textContent = `${done.toLocaleString()} of ${total.toLocaleString()} tracked objectives complete`;
+    $("journeyFill").style.width = `${percent}%`;
+    $("journeyBar").setAttribute("aria-valuenow", String(percent));
+    stats.forEach((item) => {
+      const value = $(`journey${item.id}`);
+      const fill = $(`journey${item.id}Fill`);
+      if (value) value.textContent = `${item.done.toLocaleString()} / ${item.total.toLocaleString()}`;
+      if (fill) fill.style.width = `${item.total ? Math.round(item.done / item.total * 100) : 0}%`;
+    });
+  }
+
   function updateProgress() {
-    const items=state.records.filter(isCollectibleRecord),done=items.filter(record=>completedRecords.has(record._key)).length,percent=items.length?Math.round(done/items.length*100):0;
-    $("progressPercent").textContent=`${percent}%`;$("progressSummary").textContent=items.length?`${done.toLocaleString()} of ${items.length.toLocaleString()} collectibles completed`:"No collectible categories found in the current map data.";
-    $("progressFill").style.width=`${percent}%`;$("progressBar").setAttribute("aria-valuenow",String(percent));
-    const counts=new Map();items.forEach(record=>{const label=recordCategoryLabel(record);if(!counts.has(label))counts.set(label,{total:0,done:0});const item=counts.get(label);item.total++;if(completedRecords.has(record._key))item.done++;});
-    $("progressBreakdown").replaceChildren();[...counts.entries()].sort(([a],[b])=>a.localeCompare(b)).forEach(([label,item])=>{const chip=document.createElement("span");chip.className="progress-chip";chip.textContent=`${label}: ${item.done}/${item.total}`;$("progressBreakdown").append(chip);});
+    const items = state.records.filter(isCollectibleRecord);
+    const done = items.filter((record) => completedRecords.has(record._key)).length;
+    const percent = items.length ? Math.round(done / items.length * 100) : 0;
+    $("progressPercent").textContent = `${percent}%`;
+    $("progressSummary").textContent = items.length ? `${done.toLocaleString()} of ${items.length.toLocaleString()} collectibles completed` : "No collectible categories found in the current map data.";
+    $("progressFill").style.width = `${percent}%`;
+    $("progressBar").setAttribute("aria-valuenow", String(percent));
+    const counts = new Map();
+    items.forEach((record) => {
+      const label = recordCategoryLabel(record);
+      if (!counts.has(label)) counts.set(label, { total: 0, done: 0 });
+      const item = counts.get(label);
+      item.total++;
+      if (completedRecords.has(record._key)) item.done++;
+    });
+    $("progressBreakdown").replaceChildren();
+    [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).forEach(([label, item]) => {
+      const chip = document.createElement("span");
+      chip.className = "progress-chip";
+      chip.textContent = `${label}: ${item.done}/${item.total}`;
+      $("progressBreakdown").append(chip);
+    });
     renderAchievements();
-    const button=$("collectToggle");if(button&&state.selectedRecord){const marked=completedRecords.has(state.selectedRecord._key);button.textContent=marked?"✓ Collected":"＋ Mark as collected";button.setAttribute("aria-pressed",String(marked));button.hidden=!isCollectibleRecord(state.selectedRecord);}
+    updateJourneyDashboard();
+    const button = $("collectToggle");
+    if (button && state.selectedRecord) {
+      const collectible = isCollectibleRecord(state.selectedRecord);
+      const marked = collectible ? completedRecords.has(state.selectedRecord._key) : journeyCompletedRecords.has(state.selectedRecord._key);
+      button.textContent = collectible ? (marked ? "✓ Collected" : "＋ Mark as collected")
+        : isActivityRecord(state.selectedRecord) ? (marked ? "✓ Activity complete" : "＋ Mark activity complete")
+          : (marked ? "✓ Discovered" : "＋ Mark discovered");
+      button.setAttribute("aria-pressed", String(marked));
+      button.hidden = false;
+    }
   }
   const GTA6_ACHIEVEMENTS = [
     ["vice-price","Vice Got a Price!","Earn the full award set and become a Leonida Legend.",0,"Platinum",false],
@@ -315,13 +377,20 @@
       toggle.addEventListener("click",()=>{
         if(earnedGta6Achievements.has(id)) earnedGta6Achievements.delete(id); else earnedGta6Achievements.add(id);
         safeStorage.set(GTA6_ACHIEVEMENTS_KEY,JSON.stringify([...earnedGta6Achievements]));
-        renderAchievements();
+        updateProgress();
       });
       bottom.append(status,toggle); card.append(top,description,bottom); root.append(card);
     });
   }
 
-  function toggleCollected(record){if(completedRecords.has(record._key))completedRecords.delete(record._key);else completedRecords.add(record._key);safeStorage.set(COMPLETED_KEY,JSON.stringify([...completedRecords]));updateProgress();}
+  function toggleCollected(record) {
+    const collectible = isCollectibleRecord(record);
+    const progressSet = collectible ? completedRecords : journeyCompletedRecords;
+    if (progressSet.has(record._key)) progressSet.delete(record._key);
+    else progressSet.add(record._key);
+    safeStorage.set(collectible ? COMPLETED_KEY : JOURNEY_COMPLETED_KEY, JSON.stringify([...progressSet]));
+    updateProgress();
+  }
 
   function buildMarkers() {
     const canvas = L.canvas({ padding: 0.5 });
@@ -599,7 +668,17 @@
     $("resetMap").addEventListener("click", () => fitMapToIsland(true));
     $("closePlace").addEventListener("click", closePlaceCard);
     $("collectToggle").addEventListener("click",()=>{if(state.selectedRecord)toggleCollected(state.selectedRecord);});
-    $("resetProgress").addEventListener("click",()=>{if(!completedRecords.size||!window.confirm("Reset all collectible progress on this device?"))return;completedRecords.clear();safeStorage.set(COMPLETED_KEY,"[]");updateProgress();});
+    $("resetProgress").addEventListener("click", () => {
+      if ((!completedRecords.size && !journeyCompletedRecords.size && !earnedGta6Achievements.size) ||
+          !window.confirm("Reset all personal journey progress on this device, including collectibles and achievements?")) return;
+      completedRecords.clear();
+      journeyCompletedRecords.clear();
+      earnedGta6Achievements.clear();
+      safeStorage.set(COMPLETED_KEY, "[]");
+      safeStorage.set(JOURNEY_COMPLETED_KEY, "[]");
+      safeStorage.set(GTA6_ACHIEVEMENTS_KEY, "[]");
+      updateProgress();
+    });
     $("openFilters").addEventListener("click", openFilterSheet);
     $("closeFilters").addEventListener("click", closeFilterSheet);
     $("sheetBackdrop").addEventListener("click", closeFilterSheet);
