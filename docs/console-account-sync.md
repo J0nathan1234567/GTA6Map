@@ -42,3 +42,10 @@ Label this provider unofficial. Sony does not offer a generally available public
 ## Hosting requirement
 
 GitHub Pages and other static hosting cannot run these authenticated API routes. Deploy a small server/API (or serverless functions) on a trusted host and route `/api/platform/*` and `/auth/*` to it on the same origin before enabling live account connections.
+
+
+## Backend foundation added
+
+A Node.js 22 API now lives in `server/`. It uses PostgreSQL-backed server sessions, HttpOnly SameSite cookies, CSRF protection, origin checks, Helmet, request limits, rate limiting, and an AES-256-GCM token-encryption helper. The API exposes health, status, sync, connect-disabled, and disconnect routes.
+
+The provider adapters remain deliberately disabled. A Microsoft identity OAuth login is not itself an Xbox gaming-data authorization, and PlayStation has no generally available official consumer OAuth/API for third-party trophy apps. Live console data must not be represented as connected until the relevant provider flow has been verified and implemented. See `server/README.md` for deployment configuration.
