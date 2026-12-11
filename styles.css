@@ -227,3 +227,20 @@ html,body,#app{background:var(--paper)}body{color:var(--ink)}.topbar{background:
 .achievement-check{padding:5px 9px;border:1px solid rgba(53,221,213,.35);border-radius:999px;background:#1a303b;color:#d8fffa;font-size:9px;font-weight:800}
 .gta-achievement.unlocked .achievement-check{border-color:rgba(255,101,184,.45);background:#3c2140;color:#ffd5eb}
 .achievement-source{margin:11px 0 0;color:#9588a5;font-size:8px;line-height:1.4}
+
+
+/* Compact, collapsible tracker sections */
+.tracker-disclosure{margin:8px 16px 10px;border:1px solid rgba(53,221,213,.28);border-radius:18px;background:linear-gradient(135deg,#211631,#142b38);box-shadow:0 8px 25px rgba(0,0,0,.2);overflow:hidden}
+.tracker-summary{display:flex;align-items:center;gap:11px;min-height:62px;padding:12px 14px;cursor:pointer;list-style:none;user-select:none}
+.tracker-summary::-webkit-details-marker{display:none}
+.tracker-summary-icon{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border:1px solid rgba(53,221,213,.24);border-radius:11px;background:rgba(53,221,213,.1);color:#ff79c2;font-size:19px}
+.tracker-summary-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}
+.tracker-summary-copy strong{color:#fff3fb;font-size:12px;font-weight:800}
+.tracker-summary-copy small{color:#b9a9c4;font-size:9px;line-height:1.35}
+.tracker-summary-arrow{color:#52e2dc;font-size:21px;transition:transform .2s ease}
+.tracker-disclosure[open] .tracker-summary{border-bottom:1px solid rgba(181,143,214,.18)}
+.tracker-disclosure[open] .tracker-summary-arrow{transform:rotate(180deg)}
+.tracker-disclosure>.progress-panel,.tracker-disclosure>.achievement-panel{margin:0;border:0;border-radius:0;box-shadow:none}
+.tracker-disclosure>.progress-panel{padding:14px}
+.tracker-disclosure>.achievement-panel{padding:14px}
+@media(max-width:420px){.tracker-disclosure{margin-right:12px;margin-left:12px}}
