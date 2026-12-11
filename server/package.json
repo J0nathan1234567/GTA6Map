@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "node --test"
+    "test": "node --check index.js"
   },
   "dependencies": {
     "connect-pg-simple": "^10.0.0",
