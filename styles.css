@@ -263,3 +263,30 @@ html,body,#app{background:var(--paper)}body{color:var(--ink)}.topbar{background:
 .journey-stat-track i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff65b8,#35ddd5);transition:width .25s ease}
 .journey-note{margin:11px 0 0;color:#a99ab8;font-size:9px;line-height:1.45}
 @media(max-width:420px){.journey-panel{margin-right:12px;margin-left:12px;padding:13px}.journey-stat{padding:8px;gap:5px}.journey-stat strong,.journey-stat b{font-size:9px}}
+
+
+/* Console account and cross-device progress panel */
+.platform-panel{margin:10px 16px 12px;padding:16px;border:1px solid rgba(255,101,184,.32);border-radius:19px;background:linear-gradient(135deg,#211631,#142b38);box-shadow:0 10px 28px rgba(0,0,0,.24)}
+.platform-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.platform-heading h2{margin:0;color:#fff3fb;font-size:19px;letter-spacing:-.04em}
+.platform-intro{margin:5px 0 0;color:#b9a9c4;font-size:10px;line-height:1.45}
+.platform-lock{display:grid;place-items:center;width:37px;height:37px;border:1px solid rgba(53,221,213,.3);border-radius:12px;background:rgba(53,221,213,.1);color:#55e2dc;font-size:22px}
+.platform-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+.platform-card{min-width:0;padding:11px;border:1px solid rgba(184,140,255,.22);border-radius:13px;background:rgba(12,12,30,.48)}
+.platform-brand{display:flex;align-items:center;gap:8px}
+.platform-symbol{display:grid;place-items:center;width:29px;height:29px;flex:0 0 29px;border-radius:9px;background:rgba(73,127,255,.17);color:#a9c6ff;font-size:15px;font-weight:900}
+.platform-symbol.xbox{background:rgba(53,221,213,.14);color:#65eee4}
+.platform-brand div{display:flex;min-width:0;flex-direction:column;gap:3px}
+.platform-brand strong{overflow-wrap:anywhere;color:#fff3fb;font-size:10px}
+.platform-brand small{color:#b9a9c4;font-size:8px;line-height:1.3}
+.platform-status{display:inline-flex;margin-top:9px;padding:4px 7px;border:1px solid rgba(255,255,255,.12);border-radius:99px;color:#c9bad5;font-size:8px;font-weight:800}
+.platform-status.is-connected{border-color:rgba(53,221,213,.35);background:rgba(53,221,213,.1);color:#65eee4}
+.platform-sync-message{margin:11px 0 0;color:#c9bad5;font-size:9px;line-height:1.5}
+.platform-sync-message[data-tone=success]{color:#65eee4}
+.platform-sync-message[data-tone=error]{color:#ff9dbd}
+.platform-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.platform-actions button{min-height:34px;padding:0 11px;border:1px solid rgba(53,221,213,.3);border-radius:999px;background:#1b3040;color:#e8fffc;font-size:9px;font-weight:800}
+.platform-actions .platform-primary{border-color:rgba(255,101,184,.5);background:linear-gradient(100deg,#51264d,#183b45);color:#fff0fa}
+.platform-actions button:disabled{cursor:wait;opacity:.6}
+.platform-footnote{margin:10px 0 0;color:#9588a5;font-size:8px;line-height:1.45}
+@media(max-width:420px){.platform-panel{margin-right:12px;margin-left:12px;padding:13px}.platform-cards{grid-template-columns:1fr}.platform-actions button{flex:1 1 auto}}
