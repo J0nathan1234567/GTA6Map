@@ -1,6 +1,9 @@
 [build]
   command = "npm --prefix server install"
 
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   directory = "server/netlify/functions"
   node_bundler = "esbuild"
