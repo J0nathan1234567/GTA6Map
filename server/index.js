@@ -43,7 +43,7 @@ app.use(helmet({
 app.use(express.json({ limit: "32kb", strict: true }));
 app.use(session({
   store: new PgSession({ pool, tableName: "web_sessions", createTableIfMissing: true, pruneSessionInterval: 15 * 60 }),
-  name: "__Host-leonida.sid",
+  name: isProduction ? "__Host-leonida.sid" : "leonida.sid",
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
