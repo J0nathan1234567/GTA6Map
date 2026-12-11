@@ -78,6 +78,31 @@
         <p id="statusLine" class="status-line" role="status">Loading the community map…</p>
       </section>
 
+      <section class="platform-panel" aria-label="Console account progress">
+        <div class="platform-heading">
+          <div><p class="eyebrow">YOUR CONSOLE PROFILE</p><h2>Player account sync</h2><p class="platform-intro">Bring supported console achievements into your Leonida journey.</p></div>
+          <span class="platform-lock" aria-hidden="true">⌁</span>
+        </div>
+        <div class="platform-cards">
+          <article class="platform-card">
+            <div class="platform-brand"><span class="platform-symbol">P</span><div><strong>PlayStation Network</strong><small>Unofficial community integration</small></div></div>
+            <span id="playstationStatus" class="platform-status">Not connected</span>
+          </article>
+          <article class="platform-card">
+            <div class="platform-brand"><span class="platform-symbol xbox">X</span><div><strong>Xbox / Microsoft</strong><small>Microsoft account authorization</small></div></div>
+            <span id="xboxStatus" class="platform-status">Not connected</span>
+          </article>
+        </div>
+        <p id="platformSyncMessage" class="platform-sync-message" role="status">Secure account linking is not configured on this static site yet. No console password or token is requested here.</p>
+        <div class="platform-actions">
+          <button id="syncPlatforms" class="platform-primary" type="button">↻ Sync console progress</button>
+          <button id="exportProgress" class="platform-secondary" type="button">Export backup</button>
+          <button id="importProgress" class="platform-secondary" type="button">Import backup</button>
+          <input id="progressBackupFile" type="file" accept="application/json,.json" hidden />
+        </div>
+        <p class="platform-footnote">Automatic sync checks for a configured secure connection when the app opens. Manual sync is available once the server-side account service is installed. Your existing checklist remains saved on this device.</p>
+      </section>
+
       <section class="journey-panel" aria-label="Personal completion journey">
         <div class="journey-heading">
           <div><p class="eyebrow">YOUR LEONIDA JOURNEY</p><h2>Personal completion</h2><p id="journeySummary" class="journey-summary">Your progress will appear as map data loads.</p></div>
