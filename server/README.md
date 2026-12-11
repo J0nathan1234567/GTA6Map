@@ -49,9 +49,19 @@ Requires Node.js 22+ and PostgreSQL.
 
 5. Serve the static site and proxy `/api/*` to this service on the same origin. Do not expose a cross-origin token endpoint to the browser.
 
-## Production deployment
+## Netlify deployment
 
-Deploy this folder as a Node 22 container or web service with a managed PostgreSQL database. Configure:
+The repository includes a Netlify Functions adapter and `netlify.toml`. Netlify installs the API dependencies with `npm --prefix server install`, then bundles the Express app as a serverless function. The rewrite keeps the browser-facing routes same-origin at `/api/*`.
+
+1. Keep the Netlify site's existing publish directory and build settings unless your site requires a custom build command. The root `netlify.toml` sets the dependency-install command and function routing, but intentionally does not choose a publish directory.
+2. Provision a managed PostgreSQL database reachable from Netlify Functions. Use its connection string as `DATABASE_URL`.
+3. In Netlify site environment variables, set the variables below with the **Functions** scope (not only Builds). Use your exact primary site origin for `APP_ORIGIN`, for example `https://your-site.netlify.app` or your custom domain.
+4. Redeploy after setting or changing environment variables. Netlify makes function environment variables available at runtime from the Functions scope.
+5. Test `/healthz` and `/api/platform/status` on the deployed site. The latter should return a CSRF token and both providers should remain unavailable until verified provider adapters are implemented.
+
+Netlify Functions are on-demand serverless executions, not a continuously running Node process. This API is suitable for short request/response operations; do not use it for long-running provider jobs. The existing sync route currently returns a truthful unavailable status and does not claim console data was synchronized.
+
+Configure these environment variables:
 
 - `NODE_ENV=production`
 - `APP_ORIGIN=https://your-real-site-domain` (origin only, no path)
@@ -61,4 +71,4 @@ Deploy this folder as a Node 22 container or web service with a managed PostgreS
 
 Terminate TLS at the hosting provider and configure its trusted proxy correctly. Restrict database network access to the app service. Back up PostgreSQL and rotate secrets using a planned re-encryption process. Never commit `.env`, credentials, tokens, or production keys.
 
-A static GitHub Pages site cannot run this service. The API must be hosted separately and reverse-proxied under the website's origin, or the static site must be moved to a host that supports the app and API together.
+For a non-Netlify deployment, run this folder as a Node 22 container or web service with a managed PostgreSQL database. A static-only host without serverless functions cannot run this API.
