@@ -214,7 +214,13 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: "The server could not complete that request." });
 });
 
-const server = app.listen(PORT, () => console.log(`Leonida console sync API listening on ${PORT}`));
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => server.close(async () => { await pool.end(); process.exit(0); }));
+export default app;
+
+// Netlify imports the Express app into a serverless function. Keep the
+// standalone listener for local/VPS deployments only.
+if (!process.env.NETLIFY) {
+  const server = app.listen(PORT, () => console.log(`Leonida console sync API listening on ${PORT}`));
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => server.close(async () => { await pool.end(); process.exit(0); }));
+  }
 }
