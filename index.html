@@ -11,7 +11,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="./styles.css?v=11" />
+    <link rel="stylesheet" href="./styles.css?v=12" />
   </head>
   <body>
     <main id="app">
@@ -78,9 +78,24 @@
         <p id="statusLine" class="status-line" role="status">Loading the community map…</p>
       </section>
 
+      <section class="journey-panel" aria-label="Personal completion journey">
+        <div class="journey-heading">
+          <div><p class="eyebrow">YOUR LEONIDA JOURNEY</p><h2>Personal completion</h2><p id="journeySummary" class="journey-summary">Your progress will appear as map data loads.</p></div>
+          <span id="journeyPercent" class="journey-percent">0%</span>
+        </div>
+        <div id="journeyBar" class="journey-track" role="progressbar" aria-label="Overall journey completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="journeyFill" class="journey-fill"></span></div>
+        <div class="journey-grid">
+          <article class="journey-stat"><span class="journey-stat-icon">◇</span><strong>Collectibles</strong><b id="journeyCollectibles">0 / 0</b><span class="journey-stat-track"><i id="journeyCollectiblesFill"></i></span></article>
+          <article class="journey-stat"><span class="journey-stat-icon">🏆</span><strong>Achievements</strong><b id="journeyAchievements">0 / 55</b><span class="journey-stat-track"><i id="journeyAchievementsFill"></i></span></article>
+          <article class="journey-stat"><span class="journey-stat-icon">⚡</span><strong>Activities</strong><b id="journeyActivities">0 / 0</b><span class="journey-stat-track"><i id="journeyActivitiesFill"></i></span></article>
+          <article class="journey-stat"><span class="journey-stat-icon">⌖</span><strong>Discoveries</strong><b id="journeyDiscoveries">0 / 0</b><span class="journey-stat-track"><i id="journeyDiscoveriesFill"></i></span></article>
+        </div>
+        <p class="journey-note">Tap a map location to mark an activity complete or a place discovered. Your checklist stays on this device.</p>
+      </section>
+
       <details class="tracker-disclosure">
         <summary class="tracker-summary"><span class="tracker-summary-icon" aria-hidden="true">◇</span><span class="tracker-summary-copy"><strong>Collectible progress</strong><small>Track found items and completion by category</small></span><span class="tracker-summary-arrow" aria-hidden="true">⌄</span></summary>
-        <section class="progress-panel" aria-label="Collectible progress"><div class="progress-heading"><div><p class="eyebrow">YOUR LEONIDA CHECKLIST</p><h2>Collectible progress</h2></div><span id="progressPercent" class="progress-percent">0%</span></div><div class="progress-track" id="progressBar" role="progressbar" aria-label="Collectibles completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progressFill" class="progress-fill"></span></div><p id="progressSummary" class="progress-summary">Loading collectible locations…</p><div id="progressBreakdown" class="progress-breakdown"></div><button id="resetProgress" class="reset-progress" type="button">Reset checklist</button></section>
+        <section class="progress-panel" aria-label="Collectible progress"><div class="progress-heading"><div><p class="eyebrow">YOUR LEONIDA CHECKLIST</p><h2>Collectible progress</h2></div><span id="progressPercent" class="progress-percent">0%</span></div><div class="progress-track" id="progressBar" role="progressbar" aria-label="Collectibles completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progressFill" class="progress-fill"></span></div><p id="progressSummary" class="progress-summary">Loading collectible locations…</p><div id="progressBreakdown" class="progress-breakdown"></div><button id="resetProgress" class="reset-progress" type="button">Reset journey progress</button></section>
       </details>
 
       <details class="tracker-disclosure">
@@ -115,6 +130,6 @@
 
     <noscript>This map needs JavaScript to load map tiles and location filters.</noscript>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-    <script src="./app.js?v=14" defer></script>
+    <script src="./app.js?v=15" defer></script>
   </body>
 </html>
