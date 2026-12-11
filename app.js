@@ -201,7 +201,7 @@
       maxNativeZoom: 5,
       minZoom: -2,
       noWrap: true,
-      crossOrigin: true,
+      // Let Safari display remote raster tiles without requiring CORS access.
     }).addTo(state.map);
 
     fitMapToIsland();
