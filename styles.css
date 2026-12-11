@@ -244,3 +244,22 @@ html,body,#app{background:var(--paper)}body{color:var(--ink)}.topbar{background:
 .tracker-disclosure>.progress-panel{padding:14px}
 .tracker-disclosure>.achievement-panel{padding:14px}
 @media(max-width:420px){.tracker-disclosure{margin-right:12px;margin-left:12px}}
+
+
+/* Personal completion journey dashboard */
+.journey-panel{margin:10px 16px 12px;padding:16px;border:1px solid rgba(53,221,213,.32);border-radius:19px;background:linear-gradient(135deg,#241632,#112c39);box-shadow:0 10px 28px rgba(0,0,0,.24)}
+.journey-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.journey-heading h2{margin:0;color:#fff3fb;font-size:19px;letter-spacing:-.04em}
+.journey-summary{margin:5px 0 0;color:#b9a9c4;font-size:10px}
+.journey-percent{color:#ff79c2;font-size:29px;font-weight:900;text-shadow:0 0 17px rgba(255,101,184,.3)}
+.journey-track{height:11px;margin:13px 0 14px;overflow:hidden;border-radius:99px;background:#382744}
+.journey-fill{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff5fb5,#35ddd5);transition:width .3s ease}
+.journey-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.journey-stat{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:5px 7px;min-width:0;padding:10px;border:1px solid rgba(184,140,255,.2);border-radius:13px;background:rgba(12,12,30,.48)}
+.journey-stat-icon{color:#ff83c5;font-size:15px;text-align:center}
+.journey-stat strong{overflow:hidden;color:#f4e9f7;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.journey-stat b{color:#55e2dc;font-size:10px;font-weight:850;white-space:nowrap}
+.journey-stat-track{grid-column:1/-1;height:5px;overflow:hidden;border-radius:99px;background:#382744}
+.journey-stat-track i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff65b8,#35ddd5);transition:width .25s ease}
+.journey-note{margin:11px 0 0;color:#a99ab8;font-size:9px;line-height:1.45}
+@media(max-width:420px){.journey-panel{margin-right:12px;margin-left:12px;padding:13px}.journey-stat{padding:8px;gap:5px}.journey-stat strong,.journey-stat b{font-size:9px}}
