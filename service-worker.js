@@ -1,4 +1,4 @@
-const CACHE_NAME = "leonida-map-shell-v7";
+const CACHE_NAME = "leonida-map-shell-v8";
 const APP_SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
