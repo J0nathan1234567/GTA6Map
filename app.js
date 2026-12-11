@@ -664,6 +664,7 @@
 
 
   const PLATFORM_API_BASE = "/api/platform";
+  let platformCsrfToken = "";
 
   function setPlatformMessage(message, tone = "") {
     const node = $("platformSyncMessage");
@@ -726,7 +727,7 @@
     const response = await fetch(`${PLATFORM_API_BASE}${path}`, {
       ...options,
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      headers: { "Content-Type": "application/json", ...(platformCsrfToken && options.method && options.method !== "GET" ? { "X-CSRF-Token": platformCsrfToken } : {}), ...(options.headers || {}) },
     });
     if (!response.ok) {
       if (response.status === 404 || response.status === 405) throw new Error("The secure console account service is not installed on this site yet.");
@@ -766,6 +767,10 @@
       earnedIds.forEach((id) => earnedGta6Achievements.add(String(id)));
       if (earnedIds.length) safeStorage.set(GTA6_ACHIEVEMENTS_KEY, JSON.stringify([...earnedGta6Achievements]));
       updateProgress();
+      if (result.syncAvailable === false) {
+        setPlatformMessage(result.message || "Console account sync is not configured yet. Your local map progress is safe.", "error");
+        return;
+      }
       const minutes = Number(result.playtimeMinutes);
       const playtime = Number.isFinite(minutes) && minutes >= 0 ? ` · ${Math.floor(minutes / 60)}h ${minutes % 60}m playtime reported` : "";
       setPlatformMessage(`Console progress synced successfully${playtime}.`, "success");
@@ -783,6 +788,7 @@
   async function checkConsoleConnectionsOnOpen() {
     try {
       const status = await requestPlatformApi("/status", { method: "GET", headers: {} });
+      platformCsrfToken = typeof status.csrfToken === "string" ? status.csrfToken : "";
       applyPlatformStatus(status);
       if ((status.connectedPlatforms || []).length) await syncConsoleProgress(true);
       else setPlatformMessage("No console accounts connected yet. Your existing local progress is safe.");
